@@ -1,0 +1,116 @@
+export type MCQCategory = 'AI_LITERACY' | 'CORE_CS' | 'PSEUDOCODE';
+
+export interface MCQQuestion {
+  id: string;
+  category: MCQCategory;
+  question: string;
+  codeSnippet?: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  explanation: string;
+}
+
+export type SupportedLanguage = 'cpp' | 'java';
+
+export interface DebugBugInfo {
+  line: number;
+  type: 'logic' | 'syntax' | 'runtime';
+  description: string;
+}
+
+export interface DebugChallenge {
+  id: string;
+  title: string;
+  language: SupportedLanguage;
+  difficulty: 'Easy' | 'Medium';
+  problemStatement: string;
+  sampleInput: string;
+  sampleOutput: string;
+  buggyCode: string;
+  fixedCode: string;
+  bugs: DebugBugInfo[];
+  hint: string;
+}
+
+export interface AICodingChallenge {
+  id: string;
+  title: string;
+  language: SupportedLanguage;
+  problemStatement: string;
+  constraints: string[];
+  functionSignature: string;
+  edgeCases: string[];
+  starterCode: string;
+  referenceApproach: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  tokens: number;
+  timestamp: number;
+}
+
+export interface EvaluationScore {
+  aiLiteracy: number;
+  promptQuality: number;
+  problemSolving: number;
+  reviewAndAdapt: number;
+  feedback: string;
+}
+
+export type AIProvider = 'gemini' | 'groq' | 'mock';
+
+export interface AppSettings {
+  provider: AIProvider;
+  geminiApiKey: string;
+  groqApiKey: string;
+  preferredLanguage: SupportedLanguage;
+}
+
+export type NavTab = 'dashboard' | 'mcq' | 'debug' | 'ai-coding';
+
+export interface MCQAttemptRecord {
+  id: string;
+  completedAt: number;
+  totalQuestions: number;
+  correctCount: number;
+  categoryScores: Record<MCQCategory, { correct: number; total: number }>;
+  durationSeconds: number;
+}
+
+export interface DebugAttemptRecord {
+  id: string;
+  challengeId: string;
+  title: string;
+  language: SupportedLanguage;
+  completedAt: number;
+  revealedDiff: boolean;
+  usedHint: boolean;
+}
+
+export interface AICodingAttemptRecord {
+  id: string;
+  challengeId: string;
+  title: string;
+  language: SupportedLanguage;
+  completedAt: number;
+  tokensUsed: number;
+  score: EvaluationScore;
+}
+
+export interface ProgressState {
+  version: number;
+  mcqAttempts: MCQAttemptRecord[];
+  debugAttempts: DebugAttemptRecord[];
+  aiCodingAttempts: AICodingAttemptRecord[];
+}
+
+export interface ConnectionTestResult {
+  ok: boolean;
+  statusCode?: number;
+  label: string;
+  message: string;
+  latencyMs?: number;
+}
