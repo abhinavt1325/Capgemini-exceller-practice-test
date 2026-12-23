@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { DebuggingArena } from './components/DebuggingArena';
 import { MCQPractice } from './components/MCQPractice';
 import { Navbar } from './components/Navbar';
 import { PhasePlaceholder } from './components/PhasePlaceholder';
@@ -10,7 +11,13 @@ import {
   STORAGE_KEYS,
 } from './constants/storage';
 import { removeStorageKeys, useLocalStorage } from './hooks/useLocalStorage';
-import type { AppSettings, MCQAttemptRecord, NavTab, ProgressState } from './types';
+import type {
+  AppSettings,
+  DebugAttemptRecord,
+  MCQAttemptRecord,
+  NavTab,
+  ProgressState,
+} from './types';
 import { isValidAppSettings, isValidProgressState } from './utils/validators';
 
 export function App() {
@@ -45,6 +52,21 @@ export function App() {
     [setProgress],
   );
 
+  const handleRecordDebugAttempt = useCallback(
+    (attempt: DebugAttemptRecord) => {
+      setProgress((prev) => {
+        if (prev.debugAttempts.some((existing) => existing.id === attempt.id)) {
+          return prev;
+        }
+        return {
+          ...prev,
+          debugAttempts: [attempt, ...prev.debugAttempts],
+        };
+      });
+    },
+    [setProgress],
+  );
+
   const handleResetProgress = useCallback(() => {
     removeStorageKeys(ALL_PROGRESS_KEYS);
     setProgress(DEFAULT_PROGRESS);
@@ -63,6 +85,12 @@ export function App() {
       <div className="flex-1">
         {activeTab === 'mcq' ? (
           <MCQPractice key={`mcq-${resetEpoch}`} onRecordAttempt={handleRecordMCQAttempt} />
+        ) : activeTab === 'debug' ? (
+          <DebuggingArena
+            key={`debug-${resetEpoch}`}
+            preferredLanguage={settings.preferredLanguage}
+            onRecordAttempt={handleRecordDebugAttempt}
+          />
         ) : (
           <PhasePlaceholder
             activeTab={activeTab}

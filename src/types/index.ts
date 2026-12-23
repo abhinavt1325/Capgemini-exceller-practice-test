@@ -122,6 +122,21 @@ export interface MCQSessionState {
   visitedIds: string[];
 }
 
+export interface DebugChallengeSession {
+  code: string;
+  startedAt: number | null;
+  endTimestamp: number | null;
+  usedHint: boolean;
+  revealedDiff: boolean;
+  completed: boolean;
+  timedOut: boolean;
+}
+
+export interface DebugSessionState {
+  selectedChallengeId: string;
+  challenges: Record<string, DebugChallengeSession>;
+}
+
 export interface ConnectionTestResult {
   ok: boolean;
   statusCode?: number;

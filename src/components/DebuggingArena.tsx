@@ -1,0 +1,593 @@
+import { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  Bug,
+  CheckCircle2,
+  Clock,
+  Code2,
+  Eye,
+  GitCompareArrows,
+  Lightbulb,
+  Play,
+  RotateCcw,
+} from 'lucide-react';
+import { STORAGE_KEYS } from '../constants/storage';
+import { debugBank } from '../data';
+import { useLocalStorage } from '../hooks/useLocalStorage';
+import { useTimer } from '../hooks/useTimer';
+import type {
+  DebugAttemptRecord,
+  DebugBugInfo,
+  DebugChallenge,
+  DebugChallengeSession,
+  DebugSessionState,
+  SupportedLanguage,
+} from '../types';
+import { isValidDebugSession } from '../utils/validators';
+import { CodeEditor } from './CodeEditor';
+import { ConfirmDialog } from './ConfirmDialog';
+import { LineDiffViewer } from './LineDiffViewer';
+
+const DEBUG_DURATION_SECONDS = 20 * 60;
+
+const BUG_TYPE_STYLES: Record<DebugBugInfo['type'], string> = {
+  logic: 'border-amber-500/35 bg-amber-500/15 text-amber-300',
+  runtime: 'border-rose-500/35 bg-rose-500/15 text-rose-300',
+  syntax: 'border-sky-500/35 bg-sky-500/15 text-sky-300',
+};
+
+function createDefaultChallengeSession(challenge: DebugChallenge): DebugChallengeSession {
+  return {
+    code: challenge.buggyCode,
+    startedAt: null,
+    endTimestamp: null,
+    usedHint: false,
+    revealedDiff: false,
+    completed: false,
+    timedOut: false,
+  };
+}
+
+function getInitialChallengeId(preferredLanguage: SupportedLanguage): string {
+  return debugBank.find((c) => c.language === preferredLanguage)?.id ?? debugBank[0].id;
+}
+
+type RightPanelView = 'editor' | 'diff';
+type LanguageFilter = 'all' | SupportedLanguage;
+
+interface DebuggingArenaProps {
+  preferredLanguage: SupportedLanguage;
+  onRecordAttempt: (attempt: DebugAttemptRecord) => void;
+}
+
+export function DebuggingArena({ preferredLanguage, onRecordAttempt }: DebuggingArenaProps) {
+  const initialState: DebugSessionState = useMemo(
+    () => ({
+      selectedChallengeId: getInitialChallengeId(preferredLanguage),
+      challenges: {},
+    }),
+    [preferredLanguage],
+  );
+
+  const [session, setSession] = useLocalStorage<DebugSessionState>(
+    STORAGE_KEYS.DEBUG_SESSION,
+    initialState,
+    isValidDebugSession,
+  );
+  const [languageFilter, setLanguageFilter] = useState<LanguageFilter>('all');
+  const [rightView, setRightView] = useState<RightPanelView>('editor');
+  const [showHint, setShowHint] = useState<boolean>(false);
+  const [isRevealDialogOpen, setIsRevealDialogOpen] = useState(false);
+  const [isResetCodeDialogOpen, setIsResetCodeDialogOpen] = useState(false);
+
+  const activeChallenge =
+    debugBank.find((c) => c.id === session.selectedChallengeId) ?? debugBank[0];
+  const challengeEntry =
+    session.challenges[activeChallenge.id] ?? createDefaultChallengeSession(activeChallenge);
+
+  const activeChallengeRef = useRef(activeChallenge);
+  activeChallengeRef.current = activeChallenge;
+  const challengeEntryRef = useRef(challengeEntry);
+  challengeEntryRef.current = challengeEntry;
+
+  const updateChallengeEntry = useCallback(
+    (
+      challengeId: string,
+      updater: (prev: DebugChallengeSession) => DebugChallengeSession,
+    ) => {
+      const challenge = debugBank.find((c) => c.id === challengeId);
+      if (!challenge) {
+        return;
+      }
+      setSession((prev) => {
+        const current = prev.challenges[challengeId] ?? createDefaultChallengeSession(challenge);
+        return {
+          ...prev,
+          challenges: {
+            ...prev.challenges,
+            [challengeId]: updater(current),
+          },
+        };
+      });
+    },
+    [setSession],
+  );
+
+  const handleTimerExpire = useCallback(() => {
+    const ch = activeChallengeRef.current;
+    const entry = challengeEntryRef.current;
+    if (entry.endTimestamp === null || entry.timedOut || entry.completed) {
+      return;
+    }
+    updateChallengeEntry(ch.id, (prev) => ({
+      ...prev,
+      timedOut: true,
+    }));
+  }, [updateChallengeEntry]);
+
+  const timer = useTimer({
+    endTimestamp:
+      challengeEntry.endTimestamp !== null && !challengeEntry.completed
+        ? challengeEntry.endTimestamp
+        : null,
+    onExpire: handleTimerExpire,
+  });
+
+  const handleSelectChallenge = (challengeId: string) => {
+    setSession((prev) => ({ ...prev, selectedChallengeId: challengeId }));
+    setRightView('editor');
+    setShowHint(false);
+  };
+
+  const handleStartTimer = () => {
+    const now = Date.now();
+    updateChallengeEntry(activeChallenge.id, (prev) => ({
+      ...prev,
+      startedAt: now,
+      endTimestamp: now + DEBUG_DURATION_SECONDS * 1000,
+      timedOut: false,
+    }));
+  };
+
+  const handleCodeChange = (nextCode: string) => {
+    updateChallengeEntry(activeChallenge.id, (prev) => ({
+      ...prev,
+      code: nextCode,
+    }));
+  };
+
+  const handleToggleHint = () => {
+    const nextShow = !showHint;
+    setShowHint(nextShow);
+    if (nextShow && !challengeEntry.usedHint) {
+      updateChallengeEntry(activeChallenge.id, (prev) => ({
+        ...prev,
+        usedHint: true,
+      }));
+    }
+  };
+
+  const confirmRevealDiff = () => {
+    updateChallengeEntry(activeChallenge.id, (prev) => ({
+      ...prev,
+      revealedDiff: true,
+    }));
+    setRightView('diff');
+    setIsRevealDialogOpen(false);
+  };
+
+  const handleRevealDiffClick = () => {
+    if (challengeEntry.revealedDiff) {
+      setRightView('diff');
+      return;
+    }
+    if (timer.isRunning) {
+      setIsRevealDialogOpen(true);
+    } else {
+      confirmRevealDiff();
+    }
+  };
+
+  const handleResetCodeClick = () => {
+    if (challengeEntry.code === activeChallenge.buggyCode) {
+      return;
+    }
+    setIsResetCodeDialogOpen(true);
+  };
+
+  const confirmResetCode = () => {
+    updateChallengeEntry(activeChallenge.id, (prev) => ({
+      ...prev,
+      code: activeChallenge.buggyCode,
+    }));
+    setRightView('editor');
+    setIsResetCodeDialogOpen(false);
+  };
+
+  const handleMarkCompleted = () => {
+    const now = Date.now();
+    updateChallengeEntry(activeChallenge.id, (prev) => ({
+      ...prev,
+      completed: true,
+      revealedDiff: true,
+    }));
+    onRecordAttempt({
+      id: `dbg-${activeChallenge.id}-${now}`,
+      challengeId: activeChallenge.id,
+      title: activeChallenge.title,
+      language: activeChallenge.language,
+      completedAt: now,
+      revealedDiff: challengeEntry.revealedDiff,
+      usedHint: challengeEntry.usedHint,
+    });
+  };
+
+  const visibleChallenges = useMemo(() => {
+    if (languageFilter === 'all') {
+      return debugBank;
+    }
+    return debugBank.filter((c) => c.language === languageFilter);
+  }, [languageFilter]);
+
+  const bugTypeCounts = useMemo(() => {
+    const counts: Partial<Record<DebugBugInfo['type'], number>> = {};
+    for (const bug of activeChallenge.bugs) {
+      counts[bug.type] = (counts[bug.type] ?? 0) + 1;
+    }
+    return Object.entries(counts) as [DebugBugInfo['type'], number][];
+  }, [activeChallenge.bugs]);
+
+  const timerTone = challengeEntry.completed
+    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+    : challengeEntry.timedOut
+      ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+      : timer.isRunning && timer.remainingSeconds <= 180
+        ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+        : 'border-slate-700 bg-slate-900 text-slate-100';
+
+  const isTimerStarted = challengeEntry.endTimestamp !== null;
+
+  return (
+    <>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        {/* Challenge Selector Bar */}
+        <section className="mb-6 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Bug className="h-4 w-4 text-amber-400" />
+              <h1 className="text-base font-semibold text-slate-100">Debugging Arena</h1>
+              <span className="hidden text-xs text-slate-500 sm:inline">
+                • 6 challenges • 20 min each
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 p-1">
+              {(
+                [
+                  { id: 'all', label: 'All (6)' },
+                  { id: 'cpp', label: 'C++ (3)' },
+                  { id: 'java', label: 'Java (3)' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setLanguageFilter(tab.id)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    languageFilter === tab.id
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleChallenges.map((challenge) => {
+              const isSelected = challenge.id === activeChallenge.id;
+              const entry = session.challenges[challenge.id];
+              return (
+                <button
+                  key={challenge.id}
+                  type="button"
+                  onClick={() => handleSelectChallenge(challenge.id)}
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                    isSelected
+                      ? 'border-indigo-500 bg-indigo-500/15 text-slate-100'
+                      : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700 hover:bg-slate-800/60'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold sm:text-sm">
+                      {challenge.title}
+                    </div>
+                    <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-400">
+                      <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono uppercase text-slate-300">
+                        {challenge.language === 'cpp' ? 'C++' : 'Java'}
+                      </span>
+                      <span
+                        className={
+                          challenge.difficulty === 'Easy' ? 'text-emerald-400' : 'text-amber-400'
+                        }
+                      >
+                        {challenge.difficulty}
+                      </span>
+                    </div>
+                  </div>
+                  {entry?.completed && (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Active Challenge Toolbar */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/75 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-base font-semibold text-slate-100">{activeChallenge.title}</h2>
+            <span className="rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-xs uppercase text-slate-300">
+              {activeChallenge.language === 'cpp' ? 'C++' : 'Java'}
+            </span>
+            <span
+              className={`rounded-md border px-2 py-0.5 text-xs font-medium ${
+                activeChallenge.difficulty === 'Easy'
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                  : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+              }`}
+            >
+              {activeChallenge.difficulty}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isTimerStarted ? (
+              <div
+                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-sm font-semibold tabular-nums ${timerTone}`}
+              >
+                <Clock className="h-4 w-4" />
+                <span>
+                  {challengeEntry.completed
+                    ? 'Completed'
+                    : challengeEntry.timedOut
+                      ? '00:00 (Time Up)'
+                      : timer.formattedTime}
+                </span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleStartTimer}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-500"
+              >
+                <Play className="h-3.5 w-3.5" />
+                Start 20-Min Timer
+              </button>
+            )}
+
+            {challengeEntry.timedOut && !challengeEntry.completed && (
+              <button
+                type="button"
+                onClick={handleStartTimer}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Restart Timer
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleMarkCompleted}
+              disabled={challengeEntry.completed}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-emerald-500/20 disabled:text-emerald-300"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {challengeEntry.completed ? 'Marked Completed' : 'Mark Completed'}
+            </button>
+          </div>
+        </div>
+
+        {/* Split-Screen Layout */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)]">
+          {/* Left Panel: Problem Statement, I/O, Tags, Hint, Reveal Diff */}
+          <section className="flex flex-col justify-between gap-5 rounded-2xl border border-slate-800 bg-slate-900/75 p-5">
+            <div className="space-y-5">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Problem Statement
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-200">
+                  {activeChallenge.problemStatement}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Sample Input
+                  </div>
+                  <pre className="mt-1.5 overflow-x-auto font-mono text-xs text-slate-200">
+                    {activeChallenge.sampleInput}
+                  </pre>
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Sample Output
+                  </div>
+                  <pre className="mt-1.5 overflow-x-auto font-mono text-xs text-emerald-300">
+                    {activeChallenge.sampleOutput}
+                  </pre>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Bug Types Present ({activeChallenge.bugs.length} total)
+                </h3>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {bugTypeCounts.map(([type, count]) => (
+                    <span
+                      key={type}
+                      className={`inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium capitalize ${BUG_TYPE_STYLES[type]}`}
+                    >
+                      {type} bug{count > 1 ? `s (${count})` : ''}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {showHint && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-sm text-amber-200">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-300">
+                    <Lightbulb className="h-3.5 w-3.5" />
+                    Hint
+                  </div>
+                  <p className="mt-1.5 leading-relaxed">{activeChallenge.hint}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-800 pt-4">
+              <button
+                type="button"
+                onClick={handleToggleHint}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/20"
+              >
+                <Lightbulb className="h-3.5 w-3.5" />
+                {showHint ? 'Hide Hint' : 'Show Hint'}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleRevealDiffClick}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3.5 py-2 text-xs font-semibold text-indigo-300 transition-colors hover:bg-indigo-500/25"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                {challengeEntry.revealedDiff ? 'View Bug Diff' : 'Reveal Bug Diff'}
+              </button>
+            </div>
+          </section>
+
+          {/* Right Panel: Monaco Editor + Exact Fix Diff View */}
+          <section className="flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-1">
+                <button
+                  type="button"
+                  onClick={() => setRightView('editor')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    rightView === 'editor'
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                  Code Editor
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRevealDiffClick}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    rightView === 'diff'
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <GitCompareArrows className="h-3.5 w-3.5" />
+                  Show Exact Fix Diff
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleResetCodeClick}
+                disabled={challengeEntry.code === activeChallenge.buggyCode}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset Code
+              </button>
+            </div>
+
+            {rightView === 'editor' ? (
+              <div className="space-y-3">
+                <CodeEditor
+                  key={activeChallenge.id}
+                  value={challengeEntry.code}
+                  onChange={handleCodeChange}
+                  language={activeChallenge.language}
+                  height="430px"
+                />
+                <p className="text-xs text-slate-500">
+                  Tip: Edit the code directly to practice spotting and fixing every bug. Your edits
+                  are saved automatically in <code className="font-mono">localStorage</code>.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <LineDiffViewer
+                  original={activeChallenge.buggyCode}
+                  modified={activeChallenge.fixedCode}
+                  originalLabel="buggyCode"
+                  modifiedLabel="fixedCode"
+                />
+
+                <div className="space-y-2.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Bug Breakdown ({activeChallenge.bugs.length})
+                  </h3>
+                  {activeChallenge.bugs.map((bug, idx) => (
+                    <div
+                      key={`${activeChallenge.id}-bug-${idx}`}
+                      className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-xs font-semibold text-slate-200">
+                          Line {bug.line}
+                        </span>
+                        <span
+                          className={`rounded border px-2 py-0.5 text-[11px] font-medium capitalize ${BUG_TYPE_STYLES[bug.type]}`}
+                        >
+                          {bug.type}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-xs leading-relaxed text-slate-300 sm:text-sm">
+                        {bug.description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
+
+      <ConfirmDialog
+        isOpen={isRevealDialogOpen}
+        title="Reveal the exact bug fix diff?"
+        description="Your 20-minute timer is still running. Revealing the exact fix diff will show every buggy line and explanation, and record that the diff was viewed on this attempt."
+        confirmLabel="Reveal Bug Diff"
+        cancelLabel="Keep Debugging"
+        variant="warning"
+        onConfirm={confirmRevealDiff}
+        onCancel={() => setIsRevealDialogOpen(false)}
+      />
+
+      <ConfirmDialog
+        isOpen={isResetCodeDialogOpen}
+        title="Reset code back to buggyCode?"
+        description="Your current edits in the editor for this challenge will be replaced with the original buggy starter code."
+        confirmLabel="Reset Code"
+        cancelLabel="Cancel"
+        variant="danger"
+        onConfirm={confirmResetCode}
+        onCancel={() => setIsResetCodeDialogOpen(false)}
+      />
+    </>
+  );
+}

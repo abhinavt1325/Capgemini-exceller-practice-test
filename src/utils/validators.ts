@@ -2,6 +2,7 @@ import { DEFAULT_PROGRESS, DEFAULT_SETTINGS, SCHEMA_VERSION } from '../constants
 import type {
   AIProvider,
   AppSettings,
+  DebugSessionState,
   MCQSessionState,
   MCQSessionStatus,
   ProgressState,
@@ -91,6 +92,13 @@ export function isValidMCQSession(value: unknown): value is MCQSessionState {
     Array.isArray(value.markedIds) &&
     Array.isArray(value.visitedIds)
   );
+}
+
+export function isValidDebugSession(value: unknown): value is DebugSessionState {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return typeof value.selectedChallengeId === 'string' && isRecord(value.challenges);
 }
 
 export function getActiveModeLabel(settings: AppSettings): {
