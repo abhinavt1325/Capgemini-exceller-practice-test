@@ -59,13 +59,15 @@ export interface DebugChallenge {
 export interface AICodingChallenge {
   id: string;
   title: string;
-  language: SupportedLanguage;
-  difficulty?: 'Easy' | 'Medium' | 'Hard';
+  marks?: number;
+  language: 'c' | 'cpp' | 'java';
   problemStatement: string;
-  constraints: string[];
-  functionSignature: string;
-  edgeCases: string[];
-  readOnlyBoilerplate?: string;
+  notes: string[];
+  exampleExplanation: string[];
+  sampleInput: string;
+  sampleOutput: string;
+  instructions: string[];
+  readOnlyBoilerplate: string;
   starterCode: string;
   referenceApproach: string;
 }
@@ -122,7 +124,7 @@ export interface AICodingAttemptRecord {
   id: string;
   challengeId: string;
   title: string;
-  language: SupportedLanguage;
+  language: DebugLanguage;
   completedAt: number;
   tokensUsed: number;
   score: EvaluationScore;
@@ -173,9 +175,8 @@ export interface AICodingProblemSession {
   startedAt: number | null;
   endTimestamp: number | null;
   timedOut: boolean;
-  language: SupportedLanguage;
-  codeByLanguage: Record<SupportedLanguage, string>;
-  checkedEdgeCases: number[];
+  language: DebugLanguage;
+  codeByLanguage: Partial<Record<DebugLanguage, string>>;
   messages: ChatMessage[];
   usedTokens: number;
   evaluation: EvaluationScore | null;

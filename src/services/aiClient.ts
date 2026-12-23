@@ -327,46 +327,61 @@ async function callLiveProvider(
   }
 }
 
+const SOCRATIC_REFUSAL =
+  'This is your assessment — I need to hear YOUR choice and YOUR reasoning first.';
+
+function isDirectApproachOrHintRequest(prompt: string): boolean {
+  const trimmed = prompt.trim().toLowerCase();
+  const givesOwnReasoning =
+    /\b(i will use|i plan to use|i chose|i'm using|im using|my approach|i would use|using a |because |we can use|my plan|i think we should|here is my code|review my|check my|my draft|fix this bug)\b/.test(
+      trimmed,
+    );
+  if (givesOwnReasoning) {
+    return false;
+  }
+  return (
+    /\b(what (data structure|ds|approach|algorithm|method) should i use|which (data structure|ds|approach|algorithm)|how (do|should) i solve|tell me the approach|give me the (solution|answer|code|approach)|solve (this|it)|write the (code|solution)|what should i use|just give me)\b/.test(
+      trimmed,
+    ) ||
+    (trimmed.split(/\s+/).length < 6 && /^(solve|code|write|answer|hint|help|solution)\b/.test(trimmed))
+  );
+}
+
 function buildMockAssistantReply(
   challenge: AICodingChallenge,
   prompt: string,
   code: string,
 ): string {
   const lower = prompt.toLowerCase();
-  const wordCount = prompt.trim().split(/\s+/).length;
-  const langTag = challenge.language === 'cpp' ? 'cpp' : 'java';
+  const langTag = challenge.language;
+  const langName = challenge.language === 'c' ? 'C' : challenge.language === 'cpp' ? 'C++' : 'Java';
 
-  // Socratic guard: don't immediately dump full code on vague one-line prompts
-  if (
-    wordCount < 7 &&
-    /^(solve|code|write|give me|answer|solution|fix|help|hi|hello)/i.test(prompt.trim()) &&
-    !/approach|using|plan|edge|complex|review|bug/.test(lower)
-  ) {
-    return `Before I generate starter code for "${challenge.title}", walk me through your thinking:\n1. Describe the problem in your own words.\n2. Which data structure(s) do you plan to use?\n3. What is your high-level approach & target complexity?\n\nOnce you share that, I'll generate tailored ${challenge.language === 'cpp' ? 'C++' : 'Java'} starter code you can insert directly into the editor.`;
+  if (isDirectApproachOrHintRequest(prompt)) {
+    return SOCRATIC_REFUSAL;
   }
 
-  if (/edge|corner|test|case|overflow/.test(lower)) {
-    const topCases = challenge.edgeCases.slice(0, 3).map((e) => `- ${e}`).join('\n');
-    return `Key edge cases for "${challenge.title}":\n${topCases}\nVerify your ${challenge.language === 'cpp' ? 'C++' : 'Java'} draft handles each before submitting.`;
+  if (/edge|corner|test|case|note|constraint|overflow/.test(lower)) {
+    const topNotes = challenge.notes.slice(0, 3).map((n) => `- ${n}`).join('\n');
+    return `Review these key notes for "${challenge.title}":\n${topNotes}\nVerify your ${langName} implementation satisfies each condition.`;
   }
 
   if (/complex|big.?o|time|space|optim/.test(lower)) {
-    return `Complexity target for "${challenge.title}":\n${challenge.constraints.slice(-1)[0] ?? 'Aim for optimal time and minimal extra space.'}\nCheck whether your chosen data structure avoids redundant nested scans.`;
+    return `Check whether your proposed approach avoids unnecessary nested scans for "${challenge.title}". Share your chosen time/space complexity target and why it fits the input constraints.`;
   }
 
-  if (/starter|generate|skeleton|template|insert|approach|using|plan|heap|dp|tree|bfs|dfs|gcd|lcm|window|map/.test(lower)) {
-    return `Good direction! Here is concise ${challenge.language === 'cpp' ? 'C++' : 'Java'} starter code tailored to "${challenge.title}". Click **Insert in Editor** to place it in the editable section, then refine the edge cases:\n\n\`\`\`${langTag}\n${challenge.starterCode}\n\`\`\`\n\nNext step: ${challenge.edgeCases[0] ?? 'trace a boundary case by hand'}.`;
+  if (/starter|generate|skeleton|template|refine|insert|i will use|i plan to use|my approach|using a |i would use|here is my/.test(lower)) {
+    return `Good reasoning! Here is concise ${langName} starter code for "${challenge.title}". Click **Insert to Editor** below to place it in the Coding Panel, then refine the core logic:\n\n\`\`\`${langTag}\n${challenge.starterCode}\n\`\`\``;
   }
 
   if (/review|bug|check|my code|wrong/.test(lower)) {
     const codeUnchanged = code.trim() === challenge.starterCode.trim();
     if (codeUnchanged) {
-      return `Your editable section still contains the starter template. Draft the core logic first, then ask me to review a specific block for bugs, overflow, or edge cases.`;
+      return `Your Coding Panel still contains the starter template. Draft the core logic first, then ask me to review a specific block for bugs or boundary conditions.`;
     }
-    return `Quick review checklist for your ${challenge.language === 'cpp' ? 'C++' : 'Java'} draft:\n1. Check null/empty guards and loop bounds.\n2. Guard against 32-bit integer overflow (use \`${challenge.language === 'cpp' ? 'long long' : 'long'}\`).\n3. Test against: ${challenge.edgeCases[0] ?? 'boundary inputs'}.`;
+    return `Quick review checklist for your ${langName} draft:\n1. Check null/empty input guards and loop boundaries.\n2. Guard against integer overflow on large values.\n3. Verify against: ${challenge.notes[0] ?? 'all sample cases'}.`;
   }
 
-  return `Guided tip for "${challenge.title}": Share (1) the problem in your own words, (2) your data structures, and (3) your approach — or ask about edge cases, complexity, or a code review. (Add a Gemini/Groq key in Settings for live AI responses.)`;
+  return `${SOCRATIC_REFUSAL} Share which data structure and approach you plan to use for "${challenge.title}", and I will help you generate or refine starter code.`;
 }
 
 export interface AssistantCallParams {
@@ -408,14 +423,14 @@ export async function sendAssistantMessage({
   const apiKey = provider === 'gemini' ? settings.geminiApiKey : settings.groqApiKey;
   const safeMaxTokens = Math.max(64, Math.min(450, Math.floor(maxResponseTokens)));
 
+  const langName = challenge.language === 'c' ? 'C' : challenge.language === 'cpp' ? 'C++' : 'Java';
   const systemPrompt = [
-    'You are "Your Coding Assistant" inside the Capgemini Exceller 2027 AI-Assisted ("Vibe Coding") Assessment.',
-    `Problem: ${challenge.title} (${challenge.language === 'cpp' ? 'C++' : 'Java'}).`,
-    `Editable signature: ${challenge.functionSignature}`,
-    'Follow a strict Socratic / guided flow:',
-    '1. If the candidate sends a vague one-line prompt (e.g., "solve it" or "give me code") WITHOUT describing the problem, data structures, or approach, DO NOT dump a full solution. Briefly ask them to describe the problem in their own words, state their chosen data structures, and explain their approach first.',
-    '2. Once they explain their approach or request targeted starter/refined code, respond with concise, runnable fenced code block(s) matching only the editable function (omit main() / read-only struct boilerplate) so they can use "Insert in Editor".',
-    '3. Keep every response concise and token-efficient (under ~180 words) so they stay within the 2,000-token budget.',
+    'You are "Your Coding Assistant" inside the Capgemini Exceller 2027 AI-Assisted Coding Assessment.',
+    `Problem: ${challenge.title} (${langName}).`,
+    'STRICT SOCRATIC GUARDRAIL:',
+    `1. If the candidate asks you directly which data structure, algorithm, or approach to use (e.g., "what should I use?", "how do I solve this?", "give me the code/solution") WITHOUT first stating their OWN choice and reasoning, REFUSE to reveal data structures, algorithms, or code. Reply concisely with: "${SOCRATIC_REFUSAL}"`,
+    '2. Once the candidate provides their OWN problem summary, chosen data structure(s), and reasoning/approach, respond with concise guidance and/or a runnable fenced code block containing ONLY the editable function(s) (omit main() and read-only struct boilerplate) so they can click "Insert to Editor".',
+    '3. Keep every reply concise and token-efficient (under ~160 words) to respect the 2,000-token budget.',
   ].join('\n');
 
   const recentHistory = history.slice(-6).map((m) => ({
@@ -620,7 +635,7 @@ export async function evaluateCodingSession({
     'You are an evaluator for the Capgemini Exceller 2027 AI-Assisted Coding Assessment. Return ONLY a valid JSON object with integer keys aiLiteracy, promptQuality, problemSolving, reviewAndAdapt (each 1-10) and a concise string key feedback (2-3 sentences). No markdown outside JSON.';
 
   const userPrompt = [
-    `Problem: ${challenge.title} (${challenge.language === 'cpp' ? 'C++' : 'Java'})`,
+    `Problem: ${challenge.title} (${challenge.language === 'c' ? 'C' : challenge.language === 'cpp' ? 'C++' : 'Java'})`,
     `Tokens used: ${tokensUsed} / 2000`,
     `Prompt & Assistant Transcript:\n${transcript.slice(0, 4000)}`,
     `Final Code Snapshot:\n${code.slice(0, 2000)}`,

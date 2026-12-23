@@ -1,81 +1,128 @@
-import type { AICodingChallenge } from '../types';
+import type { AICodingChallenge, DebugLanguage } from '../types';
 
 export interface AICodingProblemMeta {
   problemKey: string;
   title: string;
   topic: string;
   difficulty: 'Easy' | 'Medium' | 'Hard';
+  marks: number;
 }
 
-export const AI_CODING_PROBLEMS: readonly AICodingProblemMeta[] = [
+const STANDARD_INSTRUCTIONS: readonly string[] = [
+  'This is a template-based question; do not write the main function.',
+  'Use only the provided struct/class definitions and function signature.',
+  'Ensure your code handles all boundary conditions and avoids integer overflow.',
+  'Keep your AI Assistant prompts focused — you have a 2,000-token budget and 500 characters per prompt.',
+  'Avoid modifying the read-only driver code.',
+];
+
+interface ProblemBlueprint {
+  problemKey: string;
+  title: string;
+  topic: string;
+  difficulty: 'Easy' | 'Medium' | 'Hard';
+  marks: number;
+  problemStatement: string;
+  notes: string[];
+  exampleExplanation: string[];
+  sampleInput: string;
+  sampleOutput: string;
+  referenceApproach: string;
+  variants: Record<
+    DebugLanguage,
+    { readOnlyBoilerplate: string; starterCode: string }
+  >;
+}
+
+const BLUEPRINTS: readonly ProblemBlueprint[] = [
   {
     problemKey: 'lcm-binary-trees',
     title: 'LCM of Two Binary Trees',
     topic: 'Binary Trees / Math',
     difficulty: 'Medium',
-  },
-  {
-    problemKey: 'merge-k-sorted-lists',
-    title: 'Merge K Sorted Linked Lists',
-    topic: 'Heap / Divide & Conquer',
-    difficulty: 'Hard',
-  },
-  {
-    problemKey: 'course-schedule-cycle',
-    title: 'Course Schedule (Cycle Detection)',
-    topic: 'Graph / Topological Sort',
-    difficulty: 'Medium',
-  },
-  {
-    problemKey: 'matrix-min-path-sum',
-    title: 'Minimum Matrix Path Sum (2D DP)',
-    topic: '2D Dynamic Programming',
-    difficulty: 'Medium',
-  },
-  {
-    problemKey: 'longest-subarray-sum-k',
-    title: 'Longest Subarray with Sum ≤ K',
-    topic: 'Array / Sliding Window',
-    difficulty: 'Medium',
-  },
-  {
-    problemKey: 'run-length-compression',
-    title: 'Run-Length String Compression',
-    topic: 'String Manipulation',
-    difficulty: 'Easy',
-  },
-  {
-    problemKey: 'count-unique-two-sum-pairs',
-    title: 'Count Unique Two-Sum Pairs',
-    topic: 'Hashing / Two-Pointer',
-    difficulty: 'Medium',
-  },
-];
-
-export const aiCodingBank: AICodingChallenge[] = [
-  // ─── 1. LCM of Two Binary Trees ─────────────────────────────────────────────
-  {
-    id: 'lcm-binary-trees-cpp',
-    title: 'LCM of Two Binary Trees',
-    language: 'cpp',
-    difficulty: 'Medium',
+    marks: 50,
     problemStatement:
-      'Given the roots of two binary trees `t1` and `t2` containing non-negative integers, merge them into a new binary tree where every overlapping position has value `LCM(t1->val, t2->val)`. If a node exists in only one tree, keep that node/subtree intact. If either value at an overlapping position is `0`, define `LCM(a, b) = 0`. Avoid integer overflow by computing `(a / gcd(a, b)) * b` using `long long`.',
-    constraints: [
-      '0 <= nodes in each tree <= 10^4',
-      '0 <= node->val <= 10^9',
-      'Resulting LCM fits in signed 64-bit integer (`long long`)',
-      'Target time complexity: O(N + M), space complexity: O(H)',
+      'Given the roots of two binary trees t1 and t2 storing non-negative integers, merge them into a new binary tree where every overlapping position stores the Least Common Multiple LCM(a, b). If a node exists in only one tree, retain that node and its subtree as-is.',
+    notes: [
+      'Return null if both input trees are empty.',
+      'If either overlapping node value is 0, set the merged node value to 0.',
+      'Avoid 32-bit overflow when computing LCM for large coprime values.',
+      'Do not mutate the original structure of the non-overlapping subtrees unnecessarily.',
+      'Target time complexity is O(N + M) and space complexity is O(H).',
     ],
-    functionSignature: 'TreeNode* mergeTreesLCM(TreeNode* t1, TreeNode* t2)',
-    edgeCases: [
-      'Both trees empty (`nullptr, nullptr`) returns `nullptr`',
-      'One subtree missing (`t1` null or `t2` null) keeps the non-null branch without crashing',
-      'Either overlapping value is `0` — guard against division by zero (`gcd(0, 0) = 0`) and output `0`',
-      'Large coprime node values (e.g., `10^5` and `10^5 + 3`) — divide BEFORE multiplying: `(a / g) * b`',
-      'Skewed deep trees — ensure recursion depth stays clean',
+    exampleExplanation: [
+      'Root positions overlap with values 4 and 6 → LCM(4, 6) = 12.',
+      'Left child exists only in tree 1 with value 6 → keep 6 as left child.',
+      'Right child exists only in tree 2 with value 5 → keep 5 as right child.',
+      'Preorder traversal of merged tree yields: 12 6 5.',
     ],
-    readOnlyBoilerplate: `#include <iostream>
+    sampleInput: `Tree 1:
+      4
+     /
+    6
+
+Tree 2:
+      6
+       \\
+        5`,
+    sampleOutput: `Merged Tree (Preorder):
+12 6 5`,
+    referenceApproach:
+      'Write a safeLCM(a, b) helper returning 0 if a == 0 or b == 0, otherwise (a / gcd(a, b)) * b using 64-bit integers. Recursively merge t1 and t2: if one is null return the other, else create a node with safeLCM(t1.val, t2.val) and recurse on left and right children.',
+    variants: {
+      c: {
+        readOnlyBoilerplate: `#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct TreeNode {
+    long long val;
+    struct TreeNode *left;
+    struct TreeNode *right;
+} TreeNode;
+
+TreeNode* mergeTreesLCM(TreeNode* t1, TreeNode* t2);
+
+static TreeNode* newNode(long long x) {
+    TreeNode* n = (TreeNode*)malloc(sizeof(TreeNode));
+    n->val = x;
+    n->left = NULL;
+    n->right = NULL;
+    return n;
+}
+
+static void printPreorder(TreeNode* node) {
+    if (!node) return;
+    printf("%lld ", node->val);
+    printPreorder(node->left);
+    printPreorder(node->right);
+}
+
+int main(void) {
+    TreeNode* t1 = newNode(4);
+    t1->left = newNode(6);
+    TreeNode* t2 = newNode(6);
+    t2->right = newNode(5);
+    printPreorder(mergeTreesLCM(t1, t2));
+    printf("\\n");
+    return 0;
+}`,
+        starterCode: `static long long gcdLL(long long a, long long b) {
+    // Implement Euclidean GCD
+    return a;
+}
+
+static long long safeLCM(long long a, long long b) {
+    // Handle zero values and avoid overflow
+    return 0;
+}
+
+TreeNode* mergeTreesLCM(TreeNode* t1, TreeNode* t2) {
+    // Merge overlapping nodes with safeLCM
+    return NULL;
+}`,
+      },
+      cpp: {
+        readOnlyBoilerplate: `#include <iostream>
 #include <numeric>
 using namespace std;
 
@@ -100,12 +147,11 @@ int main() {
     t1->left = new TreeNode(6);
     TreeNode* t2 = new TreeNode(6);
     t2->right = new TreeNode(5);
-    TreeNode* merged = mergeTreesLCM(t1, t2);
-    printPreorder(merged); // Expected: 12 6 5
+    printPreorder(mergeTreesLCM(t1, t2));
     cout << endl;
     return 0;
 }`,
-    starterCode: `long long safeLCM(long long a, long long b) {
+        starterCode: `long long safeLCM(long long a, long long b) {
     // Handle zero values and avoid overflow using (a / gcd) * b
     return 0;
 }
@@ -114,31 +160,9 @@ TreeNode* mergeTreesLCM(TreeNode* t1, TreeNode* t2) {
     // Merge overlapping nodes with safeLCM and preserve missing subtrees
     return nullptr;
 }`,
-    referenceApproach:
-      'Write a `safeLCM(a, b)` helper that returns `0` if `a == 0 || b == 0`, computes `g = gcd(abs(a), abs(b))`, and returns `(a / g) * b`. In `mergeTreesLCM(t1, t2)`: if `!t1` return `t2` (or deep copy), if `!t2` return `t1`; otherwise allocate `new TreeNode(safeLCM(t1->val, t2->val))`, recursively assign `left` and `right`, and return the node.',
-  },
-  {
-    id: 'lcm-binary-trees-java',
-    title: 'LCM of Two Binary Trees',
-    language: 'java',
-    difficulty: 'Medium',
-    problemStatement:
-      'Given the roots of two binary trees `t1` and `t2` containing non-negative integers, merge them into a new binary tree where every overlapping position has value `LCM(t1.val, t2.val)`. If a node exists in only one tree, keep that node/subtree intact. If either value at an overlapping position is `0`, define `LCM(a, b) = 0`. Avoid integer overflow by computing `(a / gcd(a, b)) * b` using `long`.',
-    constraints: [
-      '0 <= nodes in each tree <= 10^4',
-      '0 <= node.val <= 10^9',
-      'Resulting LCM fits in signed 64-bit integer (`long`)',
-      'Target time complexity: O(N + M), space complexity: O(H)',
-    ],
-    functionSignature: 'public static TreeNode mergeTreesLCM(TreeNode t1, TreeNode t2)',
-    edgeCases: [
-      'Both trees empty (`null, null`) returns `null`',
-      'One subtree missing (`t1 == null` or `t2 == null`) keeps the non-null branch',
-      'Either overlapping value is `0` — guard against division by zero and return `0L`',
-      'Large coprime values — divide BEFORE multiplying: `(a / g) * b`',
-      'Recursive deep copy vs reuse considerations',
-    ],
-    readOnlyBoilerplate: `class TreeNode {
+      },
+      java: {
+        readOnlyBoilerplate: `class TreeNode {
     long val;
     TreeNode left;
     TreeNode right;
@@ -158,11 +182,11 @@ public class Main {
         t1.left = new TreeNode(6);
         TreeNode t2 = new TreeNode(6);
         t2.right = new TreeNode(5);
-        printPreorder(Solution.mergeTreesLCM(t1, t2)); // Expected: 12 6 5
+        printPreorder(Solution.mergeTreesLCM(t1, t2));
         System.out.println();
     }
 }`,
-    starterCode: `public class Solution {
+        starterCode: `public class Solution {
     private static long gcd(long a, long b) {
         // Euclidean algorithm
         return a;
@@ -178,33 +202,80 @@ public class Main {
         return null;
     }
 }`,
-    referenceApproach:
-      'Implement iterative Euclidean `gcd(long a, long b)` and `safeLCM(a, b)` returning `0L` if either operand is `0` else `(a / gcd(a, b)) * b`. Recursively merge `t1` and `t2`: if one is `null`, return the other; otherwise create `new TreeNode(safeLCM(t1.val, t2.val))` and recursively attach `left` and `right`.',
+      },
+    },
   },
 
-  // ─── 2. Merge K Sorted Linked Lists (Hard) ──────────────────────────────────
   {
-    id: 'merge-k-sorted-lists-cpp',
+    problemKey: 'merge-k-sorted-lists',
     title: 'Merge K Sorted Linked Lists',
-    language: 'cpp',
+    topic: 'Heap / Divide & Conquer',
     difficulty: 'Hard',
+    marks: 50,
     problemStatement:
-      'Given an array of `k` singly linked lists, where each linked list is already sorted in ascending order, merge all the linked lists into **one sorted linked list** and return its head pointer.',
-    constraints: [
-      '0 <= k <= 10^4',
-      '0 <= length of each list <= 500',
-      'Total nodes across all lists <= 10^5',
-      'Target time complexity: O(N log k), space complexity: O(k)',
+      'Given an array or list of k singly linked lists, where each individual list is already sorted in ascending order, merge all k lists into a single sorted linked list and return its head node.',
+    notes: [
+      'Return null if the outer list is empty or every list head is null.',
+      'Return the list unchanged when only one non-empty list is present.',
+      'Lists may contain duplicate values, negative integers, and widely varying lengths.',
+      'Target time complexity is O(N log k) with O(k) auxiliary space.',
+      'Avoid subtraction-based comparators that can overflow 32-bit integers.',
     ],
-    functionSignature: 'ListNode* mergeKLists(std::vector<ListNode*>& lists)',
-    edgeCases: [
-      'Empty outer vector (`lists = []`) returns `nullptr`',
-      'Outer vector containing only `nullptr` entries (`[nullptr, nullptr]`) returns `nullptr`',
-      'Single non-empty list (`k = 1`) returns that list intact',
-      'Duplicate values and negative integers across multiple lists',
-      'Ensure the min-heap comparator is reversed properly (`a->val > b->val`)',
+    exampleExplanation: [
+      'Initial list heads: 1 (list 1), 1 (list 2), 2 (list 3).',
+      'Repeatedly extract the smallest current head and append to result.',
+      'Advance the pointer of whichever list contributed that node.',
+      'Final merged order: 1 → 1 → 2 → 3 → 4 → 4 → 5 → 6.',
     ],
-    readOnlyBoilerplate: `#include <iostream>
+    sampleInput: `k = 3
+List 1: 1 -> 4 -> 5
+List 2: 1 -> 3 -> 4
+List 3: 2 -> 6`,
+    sampleOutput: `1 -> 1 -> 2 -> 3 -> 4 -> 4 -> 5 -> 6`,
+    referenceApproach:
+      'Use a min-heap (or pairwise divide-and-conquer merging). Seed all non-null list heads into the min-heap, pop the smallest node onto a dummy-headed list, push its next node if non-null, and repeat until empty. Complexity: O(N log k) time, O(k) space.',
+    variants: {
+      c: {
+        readOnlyBoilerplate: `#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct ListNode {
+    int val;
+    struct ListNode *next;
+} ListNode;
+
+ListNode* mergeKLists(ListNode* lists[], int k);
+
+static ListNode* newNode(int v) {
+    ListNode* n = (ListNode*)malloc(sizeof(ListNode));
+    n->val = v;
+    n->next = NULL;
+    return n;
+}
+
+int main(void) {
+    ListNode* a = newNode(1); a->next = newNode(4); a->next->next = newNode(5);
+    ListNode* b = newNode(1); b->next = newNode(3); b->next->next = newNode(4);
+    ListNode* c = newNode(2); c->next = newNode(6);
+    ListNode* lists[] = {a, b, c};
+    for (ListNode* cur = mergeKLists(lists, 3); cur; cur = cur->next) {
+        printf("%d ", cur->val);
+    }
+    printf("\\n");
+    return 0;
+}`,
+        starterCode: `static ListNode* mergeTwo(ListNode* a, ListNode* b) {
+    // Merge two sorted lists in ascending order
+    return NULL;
+}
+
+ListNode* mergeKLists(ListNode* lists[], int k) {
+    // Apply divide-and-conquer pairwise merging
+    return NULL;
+}`,
+      },
+      cpp: {
+        readOnlyBoilerplate: `#include <iostream>
 #include <queue>
 #include <vector>
 using namespace std;
@@ -223,39 +294,16 @@ int main() {
     ListNode* c = new ListNode(2); c->next = new ListNode(6);
     vector<ListNode*> lists = {a, b, c};
     for (ListNode* cur = mergeKLists(lists); cur; cur = cur->next) cout << cur->val << " ";
-    cout << endl; // Expected: 1 1 2 3 4 4 5 6
+    cout << endl;
     return 0;
 }`,
-    starterCode: `ListNode* mergeKLists(vector<ListNode*>& lists) {
-    // Use a min-heap (priority_queue) or divide-and-conquer merging.
-    // Remember to skip null heads!
+        starterCode: `ListNode* mergeKLists(vector<ListNode*>& lists) {
+    // Merge all k sorted lists efficiently
     return nullptr;
 }`,
-    referenceApproach:
-      'Use a min-heap `priority_queue<ListNode*, vector<ListNode*>, Compare>` where `Compare::operator()(a, b)` returns `a->val > b->val`. Push every non-null list head. Use a dummy head node and tail pointer; repeatedly pop the smallest node, link it to `tail->next`, advance `tail`, and if `node->next` is non-null push it into the heap. Runs in O(N log k) time and O(k) space.',
-  },
-  {
-    id: 'merge-k-sorted-lists-java',
-    title: 'Merge K Sorted Linked Lists',
-    language: 'java',
-    difficulty: 'Hard',
-    problemStatement:
-      'Given an array of `k` singly linked lists, where each linked list is already sorted in ascending order, merge all the linked lists into **one sorted linked list** and return its head node.',
-    constraints: [
-      '0 <= k <= 10^4',
-      '0 <= length of each list <= 500',
-      'Total nodes across all lists <= 10^5',
-      'Target time complexity: O(N log k), space complexity: O(k)',
-    ],
-    functionSignature: 'public static ListNode mergeKLists(ListNode[] lists)',
-    edgeCases: [
-      'Null or empty array returns `null`',
-      'Array containing only `null` list heads returns `null`',
-      'Single non-empty list (`k = 1`) returns that list intact',
-      'Duplicate values and negative integers across multiple lists',
-      'Avoid `a.val - b.val` overflow in comparator — use `Integer.compare(a.val, b.val)`',
-    ],
-    readOnlyBoilerplate: `import java.util.*;
+      },
+      java: {
+        readOnlyBoilerplate: `import java.util.*;
 
 class ListNode {
     int val;
@@ -270,45 +318,68 @@ public class Main {
         ListNode c = new ListNode(2); c.next = new ListNode(6);
         ListNode cur = Solution.mergeKLists(new ListNode[]{a, b, c});
         while (cur != null) { System.out.print(cur.val + " "); cur = cur.next; }
-        System.out.println(); // Expected: 1 1 2 3 4 4 5 6
+        System.out.println();
     }
 }`,
-    starterCode: `import java.util.*;
+        starterCode: `import java.util.*;
 
 public class Solution {
     public static ListNode mergeKLists(ListNode[] lists) {
-        // Use a PriorityQueue with Integer.compare(a.val, b.val).
-        // Skip null entries and maintain a dummy head.
+        // Merge all k sorted lists efficiently
         return null;
     }
 }`,
-    referenceApproach:
-      'Create a min-heap `PriorityQueue<ListNode>((a, b) -> Integer.compare(a.val, b.val))`. Insert all non-null list heads. Pop the minimum node repeatedly, append to a dummy-headed result list, and push `node.next` if non-null. Return `dummy.next`. O(N log k) time and O(k) space.',
+      },
+    },
   },
 
-  // ─── 3. Course Schedule / Dependency Cycle Detection ────────────────────────
   {
-    id: 'course-schedule-cycle-cpp',
+    problemKey: 'course-schedule-cycle',
     title: 'Course Schedule (Cycle Detection)',
-    language: 'cpp',
+    topic: 'Graph / Topological Sort',
     difficulty: 'Medium',
+    marks: 50,
     problemStatement:
-      'There are `numCourses` courses labeled `0` to `numCourses - 1` and a list of prerequisite pairs `[course, prereq]` meaning you must finish `prereq` before taking `course`. Return `true` if it is possible to finish all courses (i.e., the dependency graph has **no directed cycle**), and `false` otherwise.',
-    constraints: [
-      '1 <= numCourses <= 10^5',
-      '0 <= prerequisites.size() <= 10^5',
-      'Target time complexity: O(V + E), space complexity: O(V + E)',
+      'There are numCourses labeled 0 to numCourses - 1 and a list of prerequisite pairs [course, prereq], meaning prereq must be completed before course. Return true if all courses can be completed with no circular dependency, and false otherwise.',
+    notes: [
+      'Return true when there are no prerequisites.',
+      'A self-loop [x, x] is impossible and must return false.',
+      'Check all disconnected components of the dependency graph.',
+      'Diamond-shaped dependency graphs (shared prerequisites) are valid and return true.',
+      'Target time and space complexity: O(V + E).',
     ],
-    functionSignature:
-      'bool canFinish(int numCourses, const std::vector<std::vector<int>>& prerequisites)',
-    edgeCases: [
-      'No prerequisites (`prerequisites = []`) returns `true`',
-      'Self-loop dependency (`[0, 0]`) returns `false`',
-      'Disconnected components where only one small component has a cycle',
-      'Duplicate prerequisite edges — Kahn’s indegree handles them correctly if both edges are counted',
-      'Diamond DAG (`0 -> 1, 0 -> 2, 1 -> 3, 2 -> 3`) is NOT a cycle — must return `true`',
+    exampleExplanation: [
+      'Case 1: 0 → 1 → 2 has no cycle, so all 3 courses finish → true.',
+      'Case 2: 0 → 1 and 1 → 0 form a cycle, so neither can start → false.',
     ],
-    readOnlyBoilerplate: `#include <iostream>
+    sampleInput: `Case 1: numCourses = 3, prerequisites = [[1, 0], [2, 1]]
+Case 2: numCourses = 2, prerequisites = [[1, 0], [0, 1]]`,
+    sampleOutput: `true
+false`,
+    referenceApproach:
+      'Use Kahn’s BFS topological sort: build edges prereq -> course, track indegree counts, enqueue zero-indegree nodes, peel them off while decrementing neighbor indegrees, and compare completed count against numCourses.',
+    variants: {
+      c: {
+        readOnlyBoilerplate: `#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+bool canFinish(int numCourses, const int prerequisites[][2], int prereqCount);
+
+int main(void) {
+    int p1[][2] = {{1, 0}, {2, 1}};
+    int p2[][2] = {{1, 0}, {0, 1}};
+    printf("%s\\n", canFinish(3, p1, 2) ? "true" : "false");
+    printf("%s\\n", canFinish(2, p2, 2) ? "true" : "false");
+    return 0;
+}`,
+        starterCode: `bool canFinish(int numCourses, const int prerequisites[][2], int prereqCount) {
+    // Check whether the directed prerequisite graph is acyclic
+    return false;
+}`,
+      },
+      cpp: {
+        readOnlyBoilerplate: `#include <iostream>
 #include <queue>
 #include <vector>
 using namespace std;
@@ -318,80 +389,87 @@ bool canFinish(int numCourses, const vector<vector<int>>& prerequisites);
 int main() {
     vector<vector<int>> p1 = {{1, 0}, {2, 1}};
     vector<vector<int>> p2 = {{1, 0}, {0, 1}};
-    cout << (canFinish(3, p1) ? "true" : "false") << " ";
-    cout << (canFinish(2, p2) ? "true" : "false") << endl; // Expected: true false
+    cout << (canFinish(3, p1) ? "true" : "false") << endl;
+    cout << (canFinish(2, p2) ? "true" : "false") << endl;
     return 0;
 }`,
-    starterCode: `bool canFinish(int numCourses, const vector<vector<int>>& prerequisites) {
-    // Build adjacency list prereq -> course and apply Kahn's BFS topological sort
-    // (or 3-color DFS cycle detection).
+        starterCode: `bool canFinish(int numCourses, const vector<vector<int>>& prerequisites) {
+    // Check whether all courses can be completed
     return false;
 }`,
-    referenceApproach:
-      'Use Kahn’s algorithm: build directed edges `prereq -> course` and increment `indegree[course]`. Enqueue every node with `indegree == 0`. Pop nodes, increment `completed`, decrement neighbor indegrees, and push neighbors that hit `0`. Return `completed == numCourses`. Runs in O(V + E) time and space.',
-  },
-  {
-    id: 'course-schedule-cycle-java',
-    title: 'Course Schedule (Cycle Detection)',
-    language: 'java',
-    difficulty: 'Medium',
-    problemStatement:
-      'There are `numCourses` courses labeled `0` to `numCourses - 1` and a list of prerequisite pairs `[course, prereq]` meaning you must finish `prereq` before taking `course`. Return `true` if it is possible to finish all courses (i.e., the dependency graph has **no directed cycle**), and `false` otherwise.',
-    constraints: [
-      '1 <= numCourses <= 10^5',
-      '0 <= prerequisites.length <= 10^5',
-      'Target time complexity: O(V + E), space complexity: O(V + E)',
-    ],
-    functionSignature: 'public static boolean canFinish(int numCourses, int[][] prerequisites)',
-    edgeCases: [
-      'No prerequisites (`prerequisites = {}`) returns `true`',
-      'Self-loop dependency (`{0, 0}`) returns `false`',
-      'Disconnected components where only one small component has a cycle',
-      'Duplicate prerequisite edges — Kahn’s indegree counts every edge properly',
-      'Diamond DAG is acyclic and must return `true`',
-    ],
-    readOnlyBoilerplate: `import java.util.*;
+      },
+      java: {
+        readOnlyBoilerplate: `import java.util.*;
 
 public class Main {
     public static void main(String[] args) {
-        System.out.print(Solution.canFinish(3, new int[][]{{1, 0}, {2, 1}}) + " ");
-        System.out.println(Solution.canFinish(2, new int[][]{{1, 0}, {0, 1}})); // Expected: true false
+        System.out.println(Solution.canFinish(3, new int[][]{{1, 0}, {2, 1}}));
+        System.out.println(Solution.canFinish(2, new int[][]{{1, 0}, {0, 1}}));
     }
 }`,
-    starterCode: `import java.util.*;
+        starterCode: `import java.util.*;
 
 public class Solution {
     public static boolean canFinish(int numCourses, int[][] prerequisites) {
-        // Build adjacency list prereq -> course and apply Kahn's BFS topological sort.
+        // Check whether all courses can be completed
         return false;
     }
 }`,
-    referenceApproach:
-      'Construct `List<List<Integer>> adj` for edges `prereq -> course` and an `int[] indegree` array. Seed an `ArrayDeque<Integer>` with all courses having `indegree == 0`. Repeatedly dequeue, increment `visitedCount`, decrement indegrees of outgoing neighbors, and enqueue neighbors reaching `0`. Return `visitedCount == numCourses`.',
+      },
+    },
   },
 
-  // ─── 4. Minimum Matrix Path Sum (2D DP) ─────────────────────────────────────
   {
-    id: 'matrix-min-path-sum-cpp',
+    problemKey: 'matrix-min-path-sum',
     title: 'Minimum Matrix Path Sum (2D DP)',
-    language: 'cpp',
+    topic: '2D Dynamic Programming',
     difficulty: 'Medium',
+    marks: 50,
     problemStatement:
-      'Given an `m x n` grid of non-negative integers where `-1` marks an **impassable obstacle**, find the minimum sum path from top-left `(0, 0)` to bottom-right `(m - 1, n - 1)` moving only **right** or **down**. Return `-1` if no valid path exists (or if start/end is blocked).',
-    constraints: [
-      '1 <= m, n <= 500',
-      '-1 <= grid[r][c] <= 10^6',
-      'Target time complexity: O(m * n), space complexity: O(n) rolling DP array',
+      'Given an m x n grid of non-negative integers where -1 represents an impassable obstacle, compute the minimum path sum from top-left (0, 0) to bottom-right (m - 1, n - 1). You may move only right or down. Return -1 if no valid path exists.',
+    notes: [
+      'Return -1 if the grid is empty or if the start or end cell is blocked (-1).',
+      'Any obstacle in the first row or first column blocks all cells beyond it along that border.',
+      'Use 64-bit integers to prevent overflow on large grid sums.',
+      'Do not traverse diagonal cells or move left/up.',
+      'Target time complexity is O(m * n) with O(n) rolling space.',
     ],
-    functionSignature: 'long long minPathSumWithObstacles(const std::vector<std::vector<int>>& grid)',
-    edgeCases: [
-      'Empty grid returns `-1`',
-      'Start cell `(0, 0)` or destination `(m - 1, n - 1)` is `-1` returns `-1`',
-      'First row or first column blocked mid-way — cells after the obstacle remain unreachable (`INF`)',
-      'Path sums exceeding 32-bit `int` — use `long long` and `INF = 1e18`',
-      'All paths blocked around destination returns `-1`',
+    exampleExplanation: [
+      'Path (0,0) → (0,1) → (0,2) → (1,2) → (2,2) sums to 1 + 3 + 1 + 1 + 1 = 7.',
+      'Center cell (1,1) is -1 (blocked) so paths through the center are disallowed.',
+      'Path along bottom edge sums to 1 + 1 + 4 + 2 + 1 = 9, which is higher than 7.',
+      'Minimum valid path sum is 7.',
     ],
-    readOnlyBoilerplate: `#include <algorithm>
+    sampleInput: `3 x 3 Grid:
+ 1   3   1
+ 1  -1   1
+ 4   2   1`,
+    sampleOutput: `7`,
+    referenceApproach:
+      'Maintain a 1D rolling dp array of length n initialized to INF. Guard blocked start/end. For each cell, set dp[c] = INF if blocked, else min(up, left) + grid[r][c]. Return -1 if dp[n - 1] stays unreachable.',
+    variants: {
+      c: {
+        readOnlyBoilerplate: `#include <stdio.h>
+#include <stdlib.h>
+
+long long minPathSumWithObstacles(int m, int n, const int *grid);
+
+int main(void) {
+    int grid[3][3] = {
+        {1, 3, 1},
+        {1, -1, 1},
+        {4, 2, 1}
+    };
+    printf("%lld\\n", minPathSumWithObstacles(3, 3, &grid[0][0]));
+    return 0;
+}`,
+        starterCode: `long long minPathSumWithObstacles(int m, int n, const int *grid) {
+    // Compute minimum valid path sum moving only right or down
+    return -1;
+}`,
+      },
+      cpp: {
+        readOnlyBoilerplate: `#include <algorithm>
 #include <iostream>
 #include <vector>
 using namespace std;
@@ -404,242 +482,288 @@ int main() {
         {1, -1, 1},
         {4, 2, 1}
     };
-    cout << minPathSumWithObstacles(grid) << endl; // Expected: 7
+    cout << minPathSumWithObstacles(grid) << endl;
     return 0;
 }`,
-    starterCode: `long long minPathSumWithObstacles(const vector<vector<int>>& grid) {
-    // Use a 1D rolling DP array of size n initialized to INF.
-    // Guard against blocked start/end and unreachable cells (-1).
+        starterCode: `long long minPathSumWithObstacles(const vector<vector<int>>& grid) {
+    // Compute minimum valid path sum moving only right or down
     return -1;
 }`,
-    referenceApproach:
-      'Maintain a 1D `vector<long long> dp(n, INF)`. Set `dp[0] = grid[0][0]` after verifying `grid[0][0] != -1`. For each cell `(r, c)`: if `grid[r][c] == -1`, set `dp[c] = INF`; else compute `bestPrev = min(r > 0 ? dp[c] : INF, c > 0 ? dp[c - 1] : INF)` (keeping `0` at `(0,0)`), and set `dp[c] = bestPrev >= INF ? INF : bestPrev + grid[r][c]`. Return `dp[n - 1] >= INF ? -1 : dp[n - 1]`.',
-  },
-  {
-    id: 'matrix-min-path-sum-java',
-    title: 'Minimum Matrix Path Sum (2D DP)',
-    language: 'java',
-    difficulty: 'Medium',
-    problemStatement:
-      'Given an `m x n` grid of non-negative integers where `-1` marks an **impassable obstacle**, find the minimum sum path from top-left `(0, 0)` to bottom-right `(m - 1, n - 1)` moving only **right** or **down**. Return `-1` if no valid path exists (or if start/end is blocked).',
-    constraints: [
-      '1 <= m, n <= 500',
-      '-1 <= grid[r][c] <= 10^6',
-      'Target time complexity: O(m * n), space complexity: O(n) rolling DP array',
-    ],
-    functionSignature: 'public static long minPathSumWithObstacles(int[][] grid)',
-    edgeCases: [
-      'Null or empty grid returns `-1L`',
-      'Start cell `(0, 0)` or destination `(m - 1, n - 1)` is `-1` returns `-1L`',
-      'First row or first column blocked mid-way — trailing cells stay `INF`',
-      'Path sums exceeding 32-bit `int` — use `long` and `INF = (long) 1e15`',
-      'No valid route returns `-1L`',
-    ],
-    readOnlyBoilerplate: `public class Main {
+      },
+      java: {
+        readOnlyBoilerplate: `public class Main {
     public static void main(String[] args) {
         int[][] grid = {
             {1, 3, 1},
             {1, -1, 1},
             {4, 2, 1}
         };
-        System.out.println(Solution.minPathSumWithObstacles(grid)); // Expected: 7
+        System.out.println(Solution.minPathSumWithObstacles(grid));
     }
 }`,
-    starterCode: `public class Solution {
+        starterCode: `public class Solution {
     public static long minPathSumWithObstacles(int[][] grid) {
-        // Use a rolling 1D long[] dp array and guard against obstacles (-1).
+        // Compute minimum valid path sum moving only right or down
         return -1L;
     }
 }`,
-    referenceApproach:
-      'Use `long[] dp = new long[n]` filled with `INF = (long) 1e15`. Guard null/empty and `grid[0][0] == -1 || grid[m - 1][n - 1] == -1`. Iterate row-by-row setting blocked cells to `INF` and reachable cells to `min(up, left) + grid[r][c]`. Return `dp[n - 1] >= INF ? -1L : dp[n - 1]`.',
+      },
+    },
   },
 
-  // ─── Existing Classic Problems ──────────────────────────────────────────────
   {
-    id: 'longest-subarray-sum-k-cpp',
+    problemKey: 'longest-subarray-sum-k',
     title: 'Longest Subarray with Sum ≤ K',
-    language: 'cpp',
+    topic: 'Array / Sliding Window',
     difficulty: 'Medium',
+    marks: 50,
     problemStatement:
-      'Given an array `nums` of non-negative integers and a non-negative integer `k`, return the length of the longest contiguous subarray whose sum of elements is less than or equal to `k`. If no valid non-empty subarray exists, return `0`.',
-    constraints: [
-      '0 <= nums.size() <= 10^5',
-      '0 <= nums[i] <= 10^9',
-      '0 <= k <= 10^14',
-      'Target time complexity: O(n), space complexity: O(1)',
+      'Given an array nums of non-negative integers and a non-negative integer k, return the length of the longest contiguous subarray whose sum is less than or equal to k. Return 0 if no valid non-empty subarray exists.',
+    notes: [
+      'Return 0 for an empty array or when every element exceeds k.',
+      'Handle zero values properly when k is 0.',
+      'Use 64-bit integers for the running sum to prevent overflow.',
+      'Target time complexity is O(n) and extra space is O(1).',
     ],
-    functionSignature: 'int longestSubarrayAtMostK(const std::vector<int>& nums, long long k)',
-    edgeCases: [
-      'Empty array (`nums = []`) should return `0`',
-      'All elements larger than `k` should return `0`',
-      'Array containing zeros when `k = 0`',
-      'Sum exceeding 32-bit `int` — use `long long`',
-      'Entire array sum <= `k` returns `nums.size()`',
+    exampleExplanation: [
+      'Subarray [1, 2, 1] has sum 4 <= 5 and length 3.',
+      'Subarray [1, 2, 1, 1] has sum 5 <= 5 and length 4.',
+      'Adding the next element 2 yields sum 7 > 5, so shrink from left.',
+      'Maximum valid length found is 4.',
     ],
-    starterCode: `#include <algorithm>
+    sampleInput: `nums = [3, 1, 2, 1, 1, 2]
+k = 5`,
+    sampleOutput: `4`,
+    referenceApproach:
+      'Use a variable sliding window with a 64-bit running sum. Expand right each step, shrink left while sum > k, and track max window length.',
+    variants: {
+      c: {
+        readOnlyBoilerplate: `#include <stdio.h>
+
+int longestSubarrayAtMostK(const int nums[], int n, long long k);
+
+int main(void) {
+    int nums[] = {3, 1, 2, 1, 1, 2};
+    printf("%d\\n", longestSubarrayAtMostK(nums, 6, 5));
+    return 0;
+}`,
+        starterCode: `int longestSubarrayAtMostK(const int nums[], int n, long long k) {
+    // Return longest contiguous subarray length with sum <= k
+    return 0;
+}`,
+      },
+      cpp: {
+        readOnlyBoilerplate: `#include <algorithm>
+#include <iostream>
 #include <vector>
 using namespace std;
 
-int longestSubarrayAtMostK(const vector<int>& nums, long long k) {
-    // Write your sliding window solution here.
+int longestSubarrayAtMostK(const vector<int>& nums, long long k);
+
+int main() {
+    cout << longestSubarrayAtMostK({3, 1, 2, 1, 1, 2}, 5) << endl;
     return 0;
 }`,
-    referenceApproach:
-      'Variable-size sliding window with `long long windowSum`. Expand `right`; while `windowSum > k && left <= right`, subtract `nums[left++]`; track `max(best, right - left + 1)`. O(n) time, O(1) space.',
-  },
-  {
-    id: 'longest-subarray-sum-k-java',
-    title: 'Longest Subarray with Sum ≤ K',
-    language: 'java',
-    difficulty: 'Medium',
-    problemStatement:
-      'Given an array `nums` of non-negative integers and a non-negative integer `k`, return the length of the longest contiguous subarray whose sum of elements is less than or equal to `k`. If no valid non-empty subarray exists, return `0`.',
-    constraints: [
-      '0 <= nums.length <= 10^5',
-      '0 <= nums[i] <= 10^9',
-      '0 <= k <= 10^14',
-      'Target time complexity: O(n), space complexity: O(1)',
-    ],
-    functionSignature: 'public int longestSubarrayAtMostK(int[] nums, long k)',
-    edgeCases: [
-      'Empty array (`nums = []`) should return `0`',
-      'All elements larger than `k` should return `0`',
-      'Array containing zeros when `k = 0`',
-      'Sum exceeding 32-bit `int` — use `long`',
-      'Entire array sum <= `k` returns `nums.length`',
-    ],
-    starterCode: `public class Solution {
-    public int longestSubarrayAtMostK(int[] nums, long k) {
-        // Write your sliding window solution here.
+        starterCode: `int longestSubarrayAtMostK(const vector<int>& nums, long long k) {
+    // Return longest contiguous subarray length with sum <= k
+    return 0;
+}`,
+      },
+      java: {
+        readOnlyBoilerplate: `public class Main {
+    public static void main(String[] args) {
+        int[] nums = {3, 1, 2, 1, 1, 2};
+        System.out.println(Solution.longestSubarrayAtMostK(nums, 5L));
+    }
+}`,
+        starterCode: `public class Solution {
+    public static int longestSubarrayAtMostK(int[] nums, long k) {
+        // Return longest contiguous subarray length with sum <= k
         return 0;
     }
 }`,
-    referenceApproach:
-      'Variable-size sliding window with `long windowSum = 0L`. Expand `right`; while `windowSum > k && left <= right`, subtract `nums[left++]`; update `best`. O(n) time, O(1) space.',
+      },
+    },
   },
+
   {
-    id: 'run-length-compression-cpp',
+    problemKey: 'run-length-compression',
     title: 'Run-Length String Compression',
-    language: 'cpp',
+    topic: 'String Manipulation',
     difficulty: 'Easy',
+    marks: 40,
     problemStatement:
-      'Compress a string `s` by replacing each contiguous run of the same character with the character followed by its count. If the compressed string is not strictly shorter than `s`, return `s`. Case-sensitive.',
-    constraints: [
-      '0 <= s.size() <= 10^5',
-      'Printable ASCII characters',
-      'Target time complexity: O(n), space complexity: O(n)',
+      'Compress string s by replacing each consecutive run of identical characters with the character followed by its count. If the compressed string is not strictly shorter than s, return the original string s.',
+    notes: [
+      'Comparison is case-sensitive (a and A are distinct characters).',
+      'Return the original string when lengths are equal.',
+      'Handle empty strings, single characters, and multi-digit run counts (>= 10).',
+      'Target linear O(n) time without quadratic string concatenation.',
     ],
-    functionSignature: 'std::string compressString(const std::string& s)',
-    edgeCases: [
-      'Empty string returns `""`',
-      'Single char (`"a"`) returns `"a"`',
-      'Equal length (`"aabb"`) returns original `"aabb"`',
-      'Run length >= 10 (multi-digit count)',
-      'Mixed case (`"aA"` are separate runs)',
+    exampleExplanation: [
+      'Run "aaa" → a3, run "bb" → b2, run "ccc" → c3, run "c" → c1 (total "a3b2c4").',
+      'Original length of "aaabbcccc" is 9; compressed "a3b2c4" has length 6.',
+      'Since 6 < 9, return "a3b2c4".',
     ],
-    starterCode: `#include <string>
+    sampleInput: `aaabbcccc`,
+    sampleOutput: `a3b2c4`,
+    referenceApproach:
+      'Scan consecutive identical character runs once using a mutable string buffer (StringBuilder / std::string). Append char + decimal count, then return compressed only if strictly shorter than s.',
+    variants: {
+      c: {
+        readOnlyBoilerplate: `#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+char* compressString(const char *s);
+
+int main(void) {
+    char *res = compressString("aaabbcccc");
+    printf("%s\\n", res ? res : "");
+    free(res);
+    return 0;
+}`,
+        starterCode: `char* compressString(const char *s) {
+    // Return newly allocated compressed string or duplicate of s
+    return NULL;
+}`,
+      },
+      cpp: {
+        readOnlyBoilerplate: `#include <iostream>
+#include <string>
 using namespace std;
 
-string compressString(const string& s) {
-    // Write your string compression solution here.
+string compressString(const string& s);
+
+int main() {
+    cout << compressString("aaabbcccc") << endl;
+    return 0;
+}`,
+        starterCode: `string compressString(const string& s) {
+    // Return compressed string if strictly shorter than s
     return s;
 }`,
-    referenceApproach:
-      'Scan contiguous runs and append char + `to_string(count)`. Return `result.size() < s.size() ? result : s`.',
-  },
-  {
-    id: 'run-length-compression-java',
-    title: 'Run-Length String Compression',
-    language: 'java',
-    difficulty: 'Easy',
-    problemStatement:
-      'Compress a string `s` by replacing each contiguous run of the same character with the character followed by its count. If the compressed string is not strictly shorter than `s`, return `s`. Case-sensitive.',
-    constraints: [
-      '0 <= s.length() <= 10^5',
-      'Printable ASCII characters',
-      'Target time complexity: O(n), space complexity: O(n)',
-    ],
-    functionSignature: 'public String compressString(String s)',
-    edgeCases: [
-      'Empty string returns `""`',
-      'Single char (`"a"`) returns `"a"`',
-      'Equal length (`"aabb"`) returns original `"aabb"`',
-      'Run length >= 10 (multi-digit count)',
-      'Mixed case (`"aA"` are separate runs)',
-    ],
-    starterCode: `public class Solution {
-    public String compressString(String s) {
-        // Use StringBuilder to avoid O(n^2) concatenation.
+      },
+      java: {
+        readOnlyBoilerplate: `public class Main {
+    public static void main(String[] args) {
+        System.out.println(Solution.compressString("aaabbcccc"));
+    }
+}`,
+        starterCode: `public class Solution {
+    public static String compressString(String s) {
+        // Return compressed string if strictly shorter than s
         return s;
     }
 }`,
-    referenceApproach:
-      'Use `StringBuilder` to count runs in one pass and return `sb.length() < s.length() ? sb.toString() : s`.',
+      },
+    },
   },
+
   {
-    id: 'count-unique-two-sum-pairs-cpp',
+    problemKey: 'count-unique-two-sum-pairs',
     title: 'Count Unique Two-Sum Pairs',
-    language: 'cpp',
+    topic: 'Hashing / Two-Pointer',
     difficulty: 'Medium',
+    marks: 50,
     problemStatement:
-      'Given an integer array `nums` (may contain duplicates and negatives) and `target`, return the number of distinct unordered value pairs `(a, b)` with `a <= b` and `a + b == target` from distinct indices.',
-    constraints: [
-      '0 <= nums.size() <= 10^5',
-      '-10^9 <= nums[i] <= 10^9',
-      '-2 * 10^9 <= target <= 2 * 10^9',
-      'Target time complexity: O(n)',
+      'Given an array nums of integers (which may include duplicates and negative values) and a target sum, count how many distinct unordered value pairs (a, b) with a <= b sum to target using elements at two distinct indices.',
+    notes: [
+      'Return 0 for empty or single-element arrays.',
+      'A single element equal to target / 2 cannot pair with itself.',
+      'Multiple occurrences of target / 2 count as at most one unique pair.',
+      'Avoid 32-bit overflow when computing target - x.',
+      'Target time complexity is O(n) average time.',
     ],
-    functionSignature: 'int countUniquePairs(const std::vector<int>& nums, long long target)',
-    edgeCases: [
-      'Empty or 1-element array returns `0`',
-      'Single half-target element must NOT pair with itself',
-      'Multiple half-target elements count as exactly `1` unique pair',
-      'Negative values and single zero',
-      'Use `long long complement = target - x` to prevent overflow',
+    exampleExplanation: [
+      'Valid unordered pairs summing to 10: (1, 9) and (5, 5).',
+      'Even though 1 appears twice and 9 appears once, (1, 9) counts once.',
+      'Value 5 appears twice at distinct indices, so (5, 5) counts once.',
+      'Total unique pairs = 2.',
     ],
-    starterCode: `#include <unordered_map>
+    sampleInput: `nums = [1, 5, 7, 1, 5, 9]
+target = 10`,
+    sampleOutput: `2`,
+    referenceApproach:
+      'Build a frequency map with 64-bit keys. For each unique value x, compute complement = target - x. Count when (complement > x and complement exists) or (complement == x and freq[x] >= 2).',
+    variants: {
+      c: {
+        readOnlyBoilerplate: `#include <stdio.h>
+#include <stdlib.h>
+
+int countUniquePairs(const int nums[], int n, long long target);
+
+int main(void) {
+    int nums[] = {1, 5, 7, 1, 5, 9};
+    printf("%d\\n", countUniquePairs(nums, 6, 10));
+    return 0;
+}`,
+        starterCode: `int countUniquePairs(const int nums[], int n, long long target) {
+    // Count distinct unordered pairs summing to target
+    return 0;
+}`,
+      },
+      cpp: {
+        readOnlyBoilerplate: `#include <iostream>
+#include <unordered_map>
 #include <vector>
 using namespace std;
 
-int countUniquePairs(const vector<int>& nums, long long target) {
-    // Frequency hash map approach (O(n)) or sort + two pointers (O(n log n)).
+int countUniquePairs(const vector<int>& nums, long long target);
+
+int main() {
+    cout << countUniquePairs({1, 5, 7, 1, 5, 9}, 10) << endl;
     return 0;
 }`,
-    referenceApproach:
-      'Count frequencies in `unordered_map<long long, int>`. For each unique `x`, let `comp = target - x`. Count when `comp > x && freq.count(comp)` or `comp == x && freq[x] >= 2`.',
-  },
-  {
-    id: 'count-unique-two-sum-pairs-java',
-    title: 'Count Unique Two-Sum Pairs',
-    language: 'java',
-    difficulty: 'Medium',
-    problemStatement:
-      'Given an integer array `nums` (may contain duplicates and negatives) and `target`, return the number of distinct unordered value pairs `(a, b)` with `a <= b` and `a + b == target` from distinct indices.',
-    constraints: [
-      '0 <= nums.length <= 10^5',
-      '-10^9 <= nums[i] <= 10^9',
-      '-2 * 10^9 <= target <= 2 * 10^9',
-      'Target time complexity: O(n)',
-    ],
-    functionSignature: 'public int countUniquePairs(int[] nums, long target)',
-    edgeCases: [
-      'Empty or 1-element array returns `0`',
-      'Single half-target element must NOT pair with itself',
-      'Multiple half-target elements count as exactly `1` unique pair',
-      'Negative values and single zero',
-      'Use `long complement = target - x` to prevent overflow',
-    ],
-    starterCode: `import java.util.HashMap;
-import java.util.Map;
+        starterCode: `int countUniquePairs(const vector<int>& nums, long long target) {
+    // Count distinct unordered pairs summing to target
+    return 0;
+}`,
+      },
+      java: {
+        readOnlyBoilerplate: `import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        int[] nums = {1, 5, 7, 1, 5, 9};
+        System.out.println(Solution.countUniquePairs(nums, 10L));
+    }
+}`,
+        starterCode: `import java.util.*;
 
 public class Solution {
-    public int countUniquePairs(int[] nums, long target) {
-        // Frequency HashMap approach (O(n)) or sort + two pointers (O(n log n)).
+    public static int countUniquePairs(int[] nums, long target) {
+        // Count distinct unordered pairs summing to target
         return 0;
     }
 }`,
-    referenceApproach:
-      'Count occurrences in `Map<Long, Integer>`. For each entry `(x, freqX)`, compute `comp = target - x`. Increment when `(comp > x && map.containsKey(comp))` or `(comp == x && freqX >= 2)`.',
+      },
+    },
   },
 ];
+
+export const AI_CODING_PROBLEMS: readonly AICodingProblemMeta[] = BLUEPRINTS.map((bp) => ({
+  problemKey: bp.problemKey,
+  title: bp.title,
+  topic: bp.topic,
+  difficulty: bp.difficulty,
+  marks: bp.marks,
+}));
+
+export const aiCodingBank: AICodingChallenge[] = BLUEPRINTS.flatMap((bp) =>
+  (['c', 'cpp', 'java'] as const).map((language) => ({
+    id: `${bp.problemKey}-${language}`,
+    title: bp.title,
+    marks: bp.marks,
+    language,
+    problemStatement: bp.problemStatement,
+    notes: bp.notes,
+    exampleExplanation: bp.exampleExplanation,
+    sampleInput: bp.sampleInput,
+    sampleOutput: bp.sampleOutput,
+    instructions: [...STANDARD_INSTRUCTIONS],
+    readOnlyBoilerplate: bp.variants[language].readOnlyBoilerplate,
+    starterCode: bp.variants[language].starterCode,
+    referenceApproach: bp.referenceApproach,
+  })),
+);

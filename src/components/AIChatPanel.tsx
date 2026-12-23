@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import {
   AlertCircle,
+  ArrowDownToLine,
   Bot,
   Check,
   Code2,
-  EyeOff,
   KeyRound,
   Loader2,
   Send,
@@ -16,6 +16,8 @@ import {
 import { useTokenBudget } from '../hooks/useTokenBudget';
 import type { AppSettings, ChatMessage } from '../types';
 import { getActiveModeLabel } from '../utils/validators';
+
+const MAX_PROMPT_CHARS = 500;
 
 interface MessageSegment {
   type: 'text' | 'code';
@@ -56,12 +58,23 @@ function parseMessageSegments(raw: string): MessageSegment[] {
   return segments.length > 0 ? segments : [{ type: 'text', content: raw }];
 }
 
+function formatMessageTime(timestamp: number): string {
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(timestamp));
+  } catch {
+    return '';
+  }
+}
+
 const GUIDED_WELCOME_STEPS = [
   'First, describe the problem in your own words',
   'State the data structures you plan to use',
   'Explain your approach to solving it',
   'Generate starter code based on your explanation',
-  'Refine with specific changes & use "Insert in Editor"',
+  'Refine with specific changes & use "Insert to Editor"',
 ] as const;
 
 interface AIChatPanelProps {
@@ -75,7 +88,6 @@ interface AIChatPanelProps {
   onInsertCode: (code: string) => void;
   onDismissError: () => void;
   onOpenSettings: () => void;
-  onHideAssistant: () => void;
 }
 
 export function AIChatPanel({
@@ -89,7 +101,6 @@ export function AIChatPanel({
   onInsertCode,
   onDismissError,
   onOpenSettings,
-  onHideAssistant,
 }: AIChatPanelProps) {
   const [draft, setDraft] = useState('');
   const [insertedBlockId, setInsertedBlockId] = useState<string | null>(null);
@@ -100,6 +111,8 @@ export function AIChatPanel({
 
   const trimmedDraft = draft.trim();
   const draftTokens = budget.estimate(trimmedDraft);
+  const charCount = draft.length;
+  const exceedsChars = charCount > MAX_PROMPT_CHARS;
   const exceedsBudget =
     trimmedDraft.length > 0 && !budget.isExhausted && draftTokens > budget.remainingTokens;
   const canSend =
@@ -107,6 +120,7 @@ export function AIChatPanel({
     !isSending &&
     !budget.isExhausted &&
     trimmedDraft.length > 0 &&
+    !exceedsChars &&
     !exceedsBudget;
 
   useEffect(() => {
@@ -153,112 +167,67 @@ export function AIChatPanel({
   };
 
   return (
-    <section className="flex h-[580px] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75 xl:h-[640px]">
-      {/* Header & Hard 2,000-token Budget Meter */}
-      <div className="border-b border-slate-800 bg-slate-950/60 px-4 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <Sparkles className="h-4 w-4 shrink-0 text-indigo-400" />
-            <h2 className="truncate text-sm font-semibold text-slate-100">
-              Your Coding Assistant
-            </h2>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/* Subtle Header Status Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/60 px-4 py-2.5">
+        <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
+          <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+          <span>Guided Coding Assistant</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+              mode.isLive
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+            }`}
+          >
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                mode.isLive
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                  : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${mode.isLive ? 'bg-emerald-400' : 'bg-amber-400'}`}
-              />
-              {mode.label}
-            </span>
+              className={`h-1.5 w-1.5 rounded-full ${mode.isLive ? 'bg-emerald-400' : 'bg-amber-400'}`}
+            />
+            {mode.label}
+          </span>
+          {!mode.isLive && (
             <button
               type="button"
-              onClick={onHideAssistant}
-              title="Hide Coding Assistant"
-              className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+              onClick={onOpenSettings}
+              className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-200 transition-colors hover:bg-amber-500/25"
             >
-              <EyeOff className="h-3 w-3" />
-              <span className="hidden sm:inline">Hide</span>
+              <KeyRound className="h-3 w-3" />
+              Add Key
             </button>
-          </div>
-        </div>
-
-        <div className="mt-3">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-slate-400">Token Budget</span>
-            <span className={`font-mono font-semibold tabular-nums ${textTone}`}>
-              {budget.usedTokens.toLocaleString()} / {budget.limit.toLocaleString()} tokens
-            </span>
-          </div>
-          <div
-            className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-800"
-            role="progressbar"
-            aria-valuenow={budget.usedTokens}
-            aria-valuemin={0}
-            aria-valuemax={budget.limit}
-            aria-label="Token budget used"
-          >
-            <div
-              className={`h-full rounded-full transition-all duration-300 ${barColor}`}
-              style={{ width: `${budget.percentUsed}%` }}
-            />
-          </div>
-          <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500">
-            <span>{Math.round(budget.percentUsed)}% used</span>
-            <span className="tabular-nums">
-              {budget.remainingTokens.toLocaleString()} remaining
-            </span>
-          </div>
+          )}
         </div>
       </div>
 
-      {/* Subtle Banner when Mock Mode is active */}
-      {!mode.isLive && (
-        <div className="flex items-center justify-between gap-2 border-b border-amber-500/20 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
-          <span className="truncate">Mock Mode active — guided offline assistant.</span>
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-1 text-[11px] font-semibold text-amber-200 transition-colors hover:bg-amber-500/25"
-          >
-            <KeyRound className="h-3 w-3" />
-            Add Key
-          </button>
-        </div>
-      )}
-
-      {/* Messages (Always opens with free Guided Welcome Message) */}
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+      {/* Messages */}
+      <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-4">
         {/* Free pre-populated welcome message (0 tokens counted) */}
         <div className="flex justify-start gap-2.5">
           <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-indigo-500/30 bg-indigo-500/15 text-indigo-300">
             <Bot className="h-3.5 w-3.5" />
           </div>
-          <div className="max-w-[90%] rounded-xl border border-indigo-500/25 bg-indigo-950/35 px-3.5 py-3 text-xs leading-relaxed text-slate-200">
+          <div className="max-w-[90%] rounded-xl border border-indigo-500/25 bg-indigo-950/35 px-4 py-3 text-xs leading-relaxed text-slate-200">
             <p className="font-semibold text-indigo-200">
               Welcome! Let&apos;s solve this step by step (0 tokens charged for this guide):
             </p>
-            <ol className="mt-2 space-y-1.5 pl-4 text-slate-300 list-decimal">
+            <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-slate-300">
               {GUIDED_WELCOME_STEPS.map((step) => (
                 <li key={step}>{step}</li>
               ))}
             </ol>
             <p className="mt-2 text-[11px] text-slate-400">
-              Avoid vague one-line prompts — clear reasoning earns higher scores on AI Literacy
-              &amp; Prompt Quality.
+              Note: If you ask directly which data structure or approach to use, I will ask for
+              your own choice and reasoning first.
             </p>
           </div>
         </div>
 
-        {/* Conversation turns */}
+        {/* Conversation Turns */}
         {messages.map((msg) => {
           const isUser = msg.role === 'user';
           const segments = isUser ? null : parseMessageSegments(msg.content);
+          const timeLabel = formatMessageTime(msg.timestamp);
 
           return (
             <div
@@ -281,7 +250,7 @@ export function AIChatPanel({
                 {isUser ? (
                   <div className="whitespace-pre-wrap break-words">{msg.content}</div>
                 ) : (
-                  <div className="space-y-2.5">
+                  <div className="space-y-3">
                     {segments?.map((seg, idx) => {
                       if (seg.type === 'text') {
                         return (
@@ -296,49 +265,59 @@ export function AIChatPanel({
                       const blockId = `${msg.id}-code-${idx}`;
                       const isInserted = insertedBlockId === blockId;
                       return (
-                        <div
-                          key={blockId}
-                          className="overflow-hidden rounded-lg border border-slate-700/80 bg-slate-900"
-                        >
-                          <div className="flex items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/80 px-2.5 py-1.5">
-                            <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-slate-400">
-                              <Code2 className="h-3 w-3" />
-                              {seg.language}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleInsertBlock(blockId, seg.content)}
-                              disabled={disabled}
-                              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                                isInserted
-                                  ? 'bg-emerald-500/20 text-emerald-300'
-                                  : 'bg-indigo-600 text-white hover:bg-indigo-500'
-                              }`}
-                            >
-                              {isInserted ? (
-                                <>
-                                  <Check className="h-3 w-3" />
-                                  Inserted!
-                                </>
-                              ) : (
-                                'Insert in Editor'
-                              )}
-                            </button>
+                        <div key={blockId} className="space-y-1.5">
+                          <div className="overflow-hidden rounded-lg border border-slate-700/80 bg-slate-900">
+                            <div className="flex items-center justify-between border-b border-slate-800 bg-slate-950/80 px-3 py-1.5">
+                              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase text-slate-400">
+                                <Code2 className="h-3 w-3" />
+                                {seg.language}
+                              </span>
+                            </div>
+                            <pre className="max-h-64 overflow-auto p-3 font-mono text-xs leading-relaxed text-slate-100">
+                              <code>{seg.content}</code>
+                            </pre>
                           </div>
-                          <pre className="max-h-56 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-slate-100">
-                            <code>{seg.content}</code>
-                          </pre>
+                          {/* Insert to Editor button directly BELOW every AI code block */}
+                          <button
+                            type="button"
+                            onClick={() => handleInsertBlock(blockId, seg.content)}
+                            disabled={disabled}
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                              isInserted
+                                ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300'
+                                : 'border-indigo-500/40 bg-indigo-600/90 text-white hover:bg-indigo-500'
+                            }`}
+                          >
+                            {isInserted ? (
+                              <>
+                                <Check className="h-3.5 w-3.5" />
+                                Inserted!
+                              </>
+                            ) : (
+                              <>
+                                <ArrowDownToLine className="h-3.5 w-3.5" />
+                                Insert to Editor
+                              </>
+                            )}
+                          </button>
                         </div>
                       );
                     })}
                   </div>
                 )}
+
                 <div
-                  className={`mt-1.5 flex items-center gap-2 font-mono text-[10px] ${
+                  className={`mt-2 flex flex-wrap items-center gap-2 font-mono text-[10px] ${
                     isUser ? 'justify-end text-indigo-300/80' : 'text-slate-500'
                   }`}
                 >
                   <span>{isUser ? 'You' : 'Assistant'}</span>
+                  {timeLabel && (
+                    <>
+                      <span>•</span>
+                      <span>{timeLabel}</span>
+                    </>
+                  )}
                   <span>•</span>
                   <span>{msg.tokens} tok</span>
                 </div>
@@ -369,7 +348,7 @@ export function AIChatPanel({
       {error && (
         <div
           role="alert"
-          className="mx-3 mb-2 flex items-start justify-between gap-2 rounded-lg border border-rose-500/35 bg-rose-500/10 p-2.5 text-xs text-rose-200"
+          className="mx-4 mb-2 flex items-start justify-between gap-2 rounded-lg border border-rose-500/35 bg-rose-500/10 p-2.5 text-xs text-rose-200"
         >
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
@@ -392,8 +371,8 @@ export function AIChatPanel({
         </div>
       )}
 
-      {/* Composer */}
-      <div className="border-t border-slate-800 bg-slate-950/70 p-3">
+      {/* Composer + 0 / 500 Character Counter + Tokens used: X / 2000 Bar */}
+      <div className="border-t border-slate-800 bg-slate-950/75 p-3.5">
         {budget.isExhausted && (
           <div className="mb-2 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300">
             Token budget exhausted (2,000 / 2,000). Click &ldquo;End &amp; Evaluate Session&rdquo;
@@ -410,7 +389,8 @@ export function AIChatPanel({
         <div className="flex gap-2">
           <textarea
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            maxLength={MAX_PROMPT_CHARS}
+            onChange={(event) => setDraft(event.target.value.slice(0, MAX_PROMPT_CHARS))}
             onKeyDown={handleKeyDown}
             disabled={disabled || isSending || budget.isExhausted}
             rows={2}
@@ -419,7 +399,7 @@ export function AIChatPanel({
                 ? 'Budget exhausted.'
                 : disabled
                   ? 'Session evaluated — click Give Test Again to restart.'
-                  : 'Explain the problem, data structure & approach…'
+                  : 'Explain the problem, your data structure choice & reasoning…'
             }
             className="flex-1 resize-none rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs leading-relaxed text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
           />
@@ -428,7 +408,7 @@ export function AIChatPanel({
             onClick={() => void handleSubmit()}
             disabled={!canSend}
             aria-label="Send message"
-            className="flex h-auto shrink-0 flex-col items-center justify-center gap-1 rounded-lg bg-indigo-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-auto shrink-0 flex-col items-center justify-center gap-1 rounded-lg bg-indigo-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {isSending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -439,13 +419,43 @@ export function AIChatPanel({
           </button>
         </div>
 
-        <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
-          <span>Shift+Enter for newline</span>
-          <span className={`font-mono tabular-nums ${exceedsBudget ? 'text-amber-400' : ''}`}>
-            Draft: ~{draftTokens} tok
-          </span>
+        {/* Bottom Status Bar: Character Cap (0 / 500) + Tokens used: X / 2000 */}
+        <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3 text-[11px] text-slate-500">
+            <span
+              className={`font-mono font-semibold tabular-nums ${
+                charCount >= MAX_PROMPT_CHARS
+                  ? 'text-rose-400'
+                  : charCount >= 420
+                    ? 'text-amber-400'
+                    : 'text-slate-400'
+              }`}
+            >
+              {charCount} / {MAX_PROMPT_CHARS}
+            </span>
+            <span className="hidden sm:inline">Shift+Enter for newline</span>
+          </div>
+
+          <div className="flex flex-1 items-center gap-2.5 sm:max-w-[300px]">
+            <span className={`shrink-0 font-mono text-[11px] font-semibold tabular-nums ${textTone}`}>
+              Tokens used: {budget.usedTokens.toLocaleString()} / {budget.limit.toLocaleString()}
+            </span>
+            <div
+              className="h-2 min-w-[72px] flex-1 overflow-hidden rounded-full bg-slate-800"
+              role="progressbar"
+              aria-valuenow={budget.usedTokens}
+              aria-valuemin={0}
+              aria-valuemax={budget.limit}
+              aria-label="Tokens used progress"
+            >
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+                style={{ width: `${budget.percentUsed}%` }}
+              />
+            </div>
+          </div>
         </div>
       </div>
-    </section>
+    </div>
   );
 }

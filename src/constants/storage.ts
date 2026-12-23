@@ -7,7 +7,7 @@ export const STORAGE_KEYS = {
   PROGRESS: 'excellerprep_progress_v1',
   MCQ_SESSION: 'excellerprep_mcq_session_v2',
   DEBUG_SESSION: 'excellerprep_debug_session_v2',
-  AI_CODING_SESSION: 'excellerprep_ai_coding_session_v2',
+  AI_CODING_SESSION: 'excellerprep_ai_coding_session_v3',
 } as const;
 
 export const ALL_PROGRESS_KEYS: readonly string[] = [
@@ -18,6 +18,7 @@ export const ALL_PROGRESS_KEYS: readonly string[] = [
   'excellerprep_debug_session_v1',
   STORAGE_KEYS.AI_CODING_SESSION,
   'excellerprep_ai_coding_session_v1',
+  'excellerprep_ai_coding_session_v2',
 ];
 
 export const DEFAULT_SETTINGS: AppSettings = {

@@ -1,17 +1,16 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  CheckSquare,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   ClipboardCheck,
   Clock,
+  Code2,
   Loader2,
   Lock,
-  MessageSquare,
   Play,
   RotateCcw,
   Sparkles,
-  Square,
 } from 'lucide-react';
 import { STORAGE_KEYS, TOKEN_BUDGET_LIMIT } from '../constants/storage';
 import { AI_CODING_PROBLEMS, aiCodingBank } from '../data';
@@ -26,7 +25,7 @@ import type {
   AICodingSessionState,
   AppSettings,
   ChatMessage,
-  SupportedLanguage,
+  DebugLanguage,
 } from '../types';
 import { isValidAICodingSession } from '../utils/validators';
 import { AIChatPanel } from './AIChatPanel';
@@ -36,7 +35,15 @@ import { EvaluationSummaryCard } from './EvaluationSummaryCard';
 
 const AI_CODING_DURATION_SECONDS = 45 * 60;
 
-function findChallenge(problemKey: string, language: SupportedLanguage): AICodingChallenge {
+const LANG_LABELS: Record<DebugLanguage, string> = {
+  c: 'C',
+  cpp: 'C++',
+  java: 'Java',
+};
+
+type RightPaneTab = 'coding' | 'assistant';
+
+function findChallenge(problemKey: string, language: DebugLanguage): AICodingChallenge {
   const exactId = `${problemKey}-${language}`;
   return (
     aiCodingBank.find((c) => c.id === exactId) ??
@@ -47,8 +54,9 @@ function findChallenge(problemKey: string, language: SupportedLanguage): AICodin
 
 function createDefaultProblemSession(
   problemKey: string,
-  preferredLanguage: SupportedLanguage,
+  preferredLanguage: DebugLanguage,
 ): AICodingProblemSession {
+  const cChallenge = findChallenge(problemKey, 'c');
   const cppChallenge = findChallenge(problemKey, 'cpp');
   const javaChallenge = findChallenge(problemKey, 'java');
   return {
@@ -59,10 +67,10 @@ function createDefaultProblemSession(
     timedOut: false,
     language: preferredLanguage,
     codeByLanguage: {
+      c: cChallenge.starterCode,
       cpp: cppChallenge.starterCode,
       java: javaChallenge.starterCode,
     },
-    checkedEdgeCases: [],
     messages: [],
     usedTokens: 0,
     evaluation: null,
@@ -95,6 +103,7 @@ export function AICodingSandbox({
     initialState,
     isValidAICodingSession,
   );
+  const [rightTab, setRightTab] = useState<RightPaneTab>('coding');
   const [isSending, setIsSending] = useState(false);
   const [chatError, setChatError] = useState<{ label: string; message: string } | null>(null);
   const [isEvaluating, setIsEvaluating] = useState(false);
@@ -103,7 +112,7 @@ export function AICodingSandbox({
   const [isRetakeDialogOpen, setIsRetakeDialogOpen] = useState(false);
   const [showReferenceApproach, setShowReferenceApproach] = useState(false);
   const [showBoilerplate, setShowBoilerplate] = useState(true);
-  const [isAssistantOpen, setIsAssistantOpen] = useState(true);
+  const [insertToast, setInsertToast] = useState<string | null>(null);
 
   const activeProblemMeta =
     AI_CODING_PROBLEMS.find((p) => p.problemKey === session.selectedProblemKey) ??
@@ -113,9 +122,10 @@ export function AICodingSandbox({
     session.problems[activeProblemMeta.problemKey] ??
     createDefaultProblemSession(activeProblemMeta.problemKey, settings.preferredLanguage);
 
-  const activeChallenge = findChallenge(activeProblemMeta.problemKey, problemSession.language);
+  const activeLanguage: DebugLanguage = problemSession.language;
+  const activeChallenge = findChallenge(activeProblemMeta.problemKey, activeLanguage);
   const currentCode =
-    problemSession.codeByLanguage[problemSession.language] ?? activeChallenge.starterCode;
+    problemSession.codeByLanguage?.[activeLanguage] ?? activeChallenge.starterCode;
 
   const activeMetaRef = useRef(activeProblemMeta);
   activeMetaRef.current = activeProblemMeta;
@@ -168,6 +178,7 @@ export function AICodingSandbox({
     setSession((prev) => ({ ...prev, selectedProblemKey: problemKey }));
     setChatError(null);
     setShowReferenceApproach(false);
+    setInsertToast(null);
   };
 
   const handleStartTimer = () => {
@@ -181,15 +192,20 @@ export function AICodingSandbox({
     }));
   };
 
-  const handleLanguageSwitch = (language: SupportedLanguage) => {
+  const handleLanguageSwitch = (language: DebugLanguage) => {
+    const fallbackStarter = findChallenge(activeProblemMeta.problemKey, language).starterCode;
     updateProblemSession(activeProblemMeta.problemKey, (prev) => ({
       ...prev,
       language,
+      codeByLanguage: {
+        ...prev.codeByLanguage,
+        [language]: prev.codeByLanguage?.[language] ?? fallbackStarter,
+      },
     }));
   };
 
   const handleCodeChange = (nextCode: string) => {
-    const lang = problemSession.language;
+    const lang = activeLanguage;
     updateProblemSession(activeProblemMeta.problemKey, (prev) => ({
       ...prev,
       codeByLanguage: {
@@ -201,22 +217,15 @@ export function AICodingSandbox({
 
   const handleInsertAssistantCode = (snippet: string) => {
     handleCodeChange(snippet);
-  };
-
-  const handleToggleEdgeCase = (index: number) => {
-    updateProblemSession(activeProblemMeta.problemKey, (prev) => {
-      const exists = prev.checkedEdgeCases.includes(index);
-      return {
-        ...prev,
-        checkedEdgeCases: exists
-          ? prev.checkedEdgeCases.filter((i) => i !== index)
-          : [...prev.checkedEdgeCases, index],
-      };
-    });
+    setRightTab('coding');
+    setInsertToast(`Inserted AI code into ${LANG_LABELS[activeLanguage]} Coding Panel.`);
+    window.setTimeout(() => {
+      setInsertToast(null);
+    }, 2600);
   };
 
   const confirmResetStarterCode = () => {
-    const lang = problemSession.language;
+    const lang = activeLanguage;
     const starter = activeChallenge.starterCode;
     updateProblemSession(activeProblemMeta.problemKey, (prev) => ({
       ...prev,
@@ -233,7 +242,7 @@ export function AICodingSandbox({
     const snapshot = problemSessionRef.current;
     const challengeSnapshot = findChallenge(targetProblemKey, snapshot.language);
     const codeSnapshot =
-      snapshot.codeByLanguage[snapshot.language] ?? challengeSnapshot.starterCode;
+      snapshot.codeByLanguage?.[snapshot.language] ?? challengeSnapshot.starterCode;
 
     const promptTokens = estimateTokens(prompt);
     const remainingTokens = Math.max(0, TOKEN_BUDGET_LIMIT - snapshot.usedTokens);
@@ -313,7 +322,7 @@ export function AICodingSandbox({
     const snapshot = problemSessionRef.current;
     const challengeSnapshot = findChallenge(targetProblemKey, snapshot.language);
     const codeSnapshot =
-      snapshot.codeByLanguage[snapshot.language] ?? challengeSnapshot.starterCode;
+      snapshot.codeByLanguage?.[snapshot.language] ?? challengeSnapshot.starterCode;
 
     try {
       const result = await evaluateCodingSession({
@@ -354,10 +363,7 @@ export function AICodingSandbox({
 
   const performGiveTestAgain = () => {
     const now = Date.now();
-    const fresh = createDefaultProblemSession(
-      activeProblemMeta.problemKey,
-      problemSession.language,
-    );
+    const fresh = createDefaultProblemSession(activeProblemMeta.problemKey, activeLanguage);
     updateProblemSession(activeProblemMeta.problemKey, () => ({
       ...fresh,
       attemptId: `aic-${activeProblemMeta.problemKey}-${now}`,
@@ -366,7 +372,8 @@ export function AICodingSandbox({
     }));
     setChatError(null);
     setShowReferenceApproach(false);
-    setIsAssistantOpen(true);
+    setInsertToast(null);
+    setRightTab('coding');
     setIsRetakeDialogOpen(false);
   };
 
@@ -393,20 +400,16 @@ export function AICodingSandbox({
         ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
         : 'border-slate-700 bg-slate-900 text-slate-100';
 
-  const gridColumnsClass = isAssistantOpen
-    ? 'xl:grid-cols-[minmax(280px,0.85fr)_minmax(380px,1.25fr)_minmax(330px,1fr)]'
-    : 'xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.6fr)]';
-
   return (
     <>
-      <main className="mx-auto max-w-[1640px] px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
         {/* Top Bar: Problem Selector, Timer, Retake, Evaluate */}
-        <section className="mb-5 flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+        <section className="mb-5 flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <Sparkles className="h-4 w-4 text-emerald-400" />
               <h1 className="text-base font-semibold text-slate-100">
-                AI-Assisted Coding (Vibe Coding)
+                AI-Assisted Coding Sandbox
               </h1>
               <span className="hidden text-xs text-slate-500 sm:inline">
                 • 45 min • 2,000-token budget
@@ -515,10 +518,21 @@ export function AICodingSandbox({
           />
         )}
 
-        {/* 3-Pane Responsive Workspace */}
-        <div className={`grid grid-cols-1 gap-4 ${gridColumnsClass}`}>
-          {/* Left Pane: Problem Details & Edge Cases Checklist */}
-          <section className="flex max-h-[640px] flex-col gap-5 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900/75 p-5">
+        {/* Confirmation Toast on Insert to Editor */}
+        {insertToast && (
+          <div
+            role="status"
+            className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-200"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+            <span>{insertToast}</span>
+          </div>
+        )}
+
+        {/* 2-Column Split Screen: Left (~45%) Problem | Right (~55%) Tabbed Panel */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)]">
+          {/* Left Pane (~45%): Problem Statement, Note, Explanation, Sample I/O, Instructions */}
+          <section className="flex max-h-[680px] flex-col gap-5 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900/75 p-6">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-300">
@@ -535,77 +549,90 @@ export function AICodingSandbox({
                 >
                   {activeProblemMeta.difficulty}
                 </span>
+                {activeChallenge.marks !== undefined && (
+                  <span className="rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-200">
+                    {activeChallenge.marks} Marks
+                  </span>
+                )}
               </div>
-              <h2 className="mt-3 text-lg font-bold text-slate-100">{activeChallenge.title}</h2>
-              <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
-                {activeChallenge.problemStatement}
-              </p>
+              <h2 className="mt-3 text-xl font-bold text-slate-100">{activeChallenge.title}</h2>
             </div>
 
-            <div>
-              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Function Signature
+            {/* Problem Statement + Starter Signature Code Block */}
+            <div className="space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Problem Statement
               </h3>
-              <pre className="mt-1.5 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-indigo-200">
-                <code>{activeChallenge.functionSignature}</code>
+              <p className="text-sm leading-relaxed text-slate-200">
+                {activeChallenge.problemStatement}
+              </p>
+              <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-3.5 font-mono text-xs leading-relaxed text-sky-300">
+                <code>{activeChallenge.starterCode}</code>
               </pre>
             </div>
 
+            {/* Note */}
             <div>
-              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Constraints
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Note:
               </h3>
-              <ul className="mt-2 space-y-1.5 text-xs text-slate-300">
-                {activeChallenge.constraints.map((constraint) => (
-                  <li key={constraint} className="flex items-start gap-2">
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-500" />
-                    <span className="font-mono text-[11px] leading-relaxed">{constraint}</span>
-                  </li>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-300">
+                {activeChallenge.notes.map((note) => (
+                  <li key={note}>{note}</li>
                 ))}
               </ul>
             </div>
 
+            {/* Explanation */}
             <div>
-              <div className="flex items-center justify-between">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Edge Cases Checklist
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Explanation:
+              </h3>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-300">
+                {activeChallenge.exampleExplanation.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Sample Input & Sample Output */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Sample Input
                 </h3>
-                <span className="font-mono text-[11px] text-slate-500">
-                  {problemSession.checkedEdgeCases.length}/{activeChallenge.edgeCases.length}
-                </span>
+                <pre className="mt-2 overflow-x-auto font-mono text-xs leading-relaxed text-slate-200">
+                  <code>{activeChallenge.sampleInput}</code>
+                </pre>
               </div>
-              <div className="mt-2 space-y-2">
-                {activeChallenge.edgeCases.map((edgeCase, idx) => {
-                  const checked = problemSession.checkedEdgeCases.includes(idx);
-                  return (
-                    <button
-                      key={`${activeChallenge.id}-edge-${idx}`}
-                      type="button"
-                      onClick={() => handleToggleEdgeCase(idx)}
-                      aria-pressed={checked}
-                      className={`flex w-full items-start gap-2.5 rounded-lg border p-2.5 text-left text-xs transition-colors ${
-                        checked
-                          ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
-                          : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
-                      }`}
-                    >
-                      {checked ? (
-                        <CheckSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                      ) : (
-                        <Square className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
-                      )}
-                      <span className={checked ? 'line-through opacity-80' : ''}>{edgeCase}</span>
-                    </button>
-                  );
-                })}
+              <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Sample Output
+                </h3>
+                <pre className="mt-2 overflow-x-auto font-mono text-xs leading-relaxed text-emerald-300">
+                  <code>{activeChallenge.sampleOutput}</code>
+                </pre>
               </div>
             </div>
 
+            {/* Instructions */}
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Instructions:
+              </h3>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-slate-400 sm:text-sm">
+                {activeChallenge.instructions.map((rule) => (
+                  <li key={rule}>{rule}</li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Collapsible Reference Approach */}
             <div className="rounded-xl border border-slate-800 bg-slate-950/50">
               <button
                 type="button"
                 onClick={() => setShowReferenceApproach((prev) => !prev)}
-                className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-slate-300 hover:text-slate-100"
+                className="flex w-full items-center justify-between px-4 py-3 text-xs font-semibold text-slate-300 hover:text-slate-100"
               >
                 <span>Reference Approach</span>
                 {showReferenceApproach ? (
@@ -615,127 +642,186 @@ export function AICodingSandbox({
                 )}
               </button>
               {showReferenceApproach && (
-                <div className="border-t border-slate-800 px-3.5 py-3 text-xs leading-relaxed text-slate-400">
+                <div className="border-t border-slate-800 px-4 py-3 text-xs leading-relaxed text-slate-300">
                   {activeChallenge.referenceApproach}
                 </div>
               )}
             </div>
           </section>
 
-          {/* Center Pane: Read-Only Boilerplate + Editable Monaco Editor */}
-          <section className="flex h-[580px] flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-4 xl:h-[640px]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-1">
-                {(['cpp', 'java'] as const).map((lang) => {
-                  const isActive = problemSession.language === lang;
-                  return (
-                    <button
-                      key={lang}
-                      type="button"
-                      onClick={() => handleLanguageSwitch(lang)}
-                      aria-pressed={isActive}
-                      className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-                        isActive
-                          ? 'bg-indigo-600 text-white'
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      {lang === 'cpp' ? 'C++' : 'Java'}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-2">
-                {!isAssistantOpen && (
-                  <button
-                    type="button"
-                    onClick={() => setIsAssistantOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition-colors hover:bg-indigo-500/25"
-                  >
-                    <MessageSquare className="h-3.5 w-3.5" />
-                    Show Coding Assistant
-                  </button>
-                )}
-
+          {/* Right Pane (~55%): 2-Tab Layout (Coding Panel | AI Assistant) */}
+          <section className="flex h-[680px] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75">
+            {/* Top Tab Bar */}
+            <div
+              role="tablist"
+              aria-label="Workspace panels"
+              className="flex items-center justify-between border-b border-slate-800 bg-slate-950/70 px-3 pt-2"
+            >
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    if (currentCode !== activeChallenge.starterCode) {
-                      setIsResetCodeDialogOpen(true);
-                    }
-                  }}
-                  disabled={currentCode === activeChallenge.starterCode}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+                  role="tab"
+                  aria-selected={rightTab === 'coding'}
+                  onClick={() => setRightTab('coding')}
+                  className={`inline-flex items-center gap-2 rounded-t-lg border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors sm:text-sm ${
+                    rightTab === 'coding'
+                      ? 'border-indigo-500 bg-slate-900 text-indigo-300'
+                      : 'border-transparent text-slate-400 hover:text-slate-200'
+                  }`}
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset Starter Code
+                  <Code2 className="h-4 w-4" />
+                  <span>Coding Panel</span>
                 </button>
-              </div>
-            </div>
-
-            {/* Collapsible Read-Only Struct / Driver Boilerplate */}
-            {activeChallenge.readOnlyBoilerplate && (
-              <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950/70">
                 <button
                   type="button"
-                  onClick={() => setShowBoilerplate((prev) => !prev)}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:bg-slate-900 hover:text-slate-200"
+                  role="tab"
+                  aria-selected={rightTab === 'assistant'}
+                  onClick={() => setRightTab('assistant')}
+                  className={`inline-flex items-center gap-2 rounded-t-lg border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors sm:text-sm ${
+                    rightTab === 'assistant'
+                      ? 'border-indigo-500 bg-slate-900 text-indigo-300'
+                      : 'border-transparent text-slate-400 hover:text-slate-200'
+                  }`}
                 >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Lock className="h-3.5 w-3.5 text-slate-500" />
-                    <span>Read-only code below... (struct &amp; driver boilerplate)</span>
-                  </span>
-                  {showBoilerplate ? (
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5" />
+                  <Sparkles className="h-4 w-4" />
+                  <span>AI Assistant</span>
+                  {problemSession.messages.length > 0 && (
+                    <span className="rounded-full bg-indigo-500/20 px-1.5 py-0.5 font-mono text-[10px] text-indigo-300">
+                      {problemSession.messages.length}
+                    </span>
                   )}
                 </button>
-                {showBoilerplate && (
-                  <pre className="max-h-36 overflow-auto border-t border-slate-800 bg-slate-950 px-3.5 py-2.5 font-mono text-[11px] leading-relaxed text-slate-400">
-                    <code>{activeChallenge.readOnlyBoilerplate}</code>
-                  </pre>
-                )}
               </div>
-            )}
 
-            <div className="flex items-center justify-between px-1 text-[11px]">
-              <span className="font-medium text-emerald-300">
-                Modify or complete the below code as needed...
-              </span>
-              <span className="font-mono text-slate-500">
-                {problemSession.language === 'cpp' ? 'C++' : 'Java'}
+              <span className="hidden pr-2 font-mono text-[11px] text-slate-500 sm:inline">
+                {problemSession.usedTokens.toLocaleString()} / {TOKEN_BUDGET_LIMIT.toLocaleString()}{' '}
+                tok
               </span>
             </div>
 
-            <div className="min-h-0 flex-1">
-              <CodeEditor
-                key={`${activeProblemMeta.problemKey}-${problemSession.language}`}
-                value={currentCode}
-                onChange={handleCodeChange}
-                language={problemSession.language}
-                height="100%"
+            {/* Tab 1: Coding Panel (kept mounted/state-backed via localStorage) */}
+            {rightTab === 'coding' ? (
+              <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-1">
+                    {(['c', 'cpp', 'java'] as const).map((lang) => {
+                      const isActive = activeLanguage === lang;
+                      return (
+                        <button
+                          key={lang}
+                          type="button"
+                          onClick={() => handleLanguageSwitch(lang)}
+                          aria-pressed={isActive}
+                          className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+                            isActive
+                              ? 'bg-indigo-600 text-white'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          {LANG_LABELS[lang]}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (currentCode !== activeChallenge.starterCode) {
+                        setIsResetCodeDialogOpen(true);
+                      }
+                    }}
+                    disabled={currentCode === activeChallenge.starterCode}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset
+                  </button>
+                </div>
+
+                {/* Collapsible Read-Only Boilerplate */}
+                <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950/70">
+                  <button
+                    type="button"
+                    onClick={() => setShowBoilerplate((prev) => !prev)}
+                    className="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-xs font-medium text-slate-400 transition-colors hover:bg-slate-900 hover:text-slate-200"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Lock className="h-3.5 w-3.5 text-slate-500" />
+                      <span>Read-only code below... (struct &amp; driver boilerplate)</span>
+                    </span>
+                    {showBoilerplate ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                  {showBoilerplate && (
+                    <pre className="max-h-40 overflow-auto border-t border-slate-800 bg-slate-950 px-3.5 py-2.5 font-mono text-[11px] leading-relaxed text-slate-400">
+                      <code>{activeChallenge.readOnlyBoilerplate}</code>
+                    </pre>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between px-1 text-[11px]">
+                  <span className="font-medium text-emerald-300">
+                    Modify or complete the below code as needed...
+                  </span>
+                  <span className="font-mono text-slate-500">{LANG_LABELS[activeLanguage]}</span>
+                </div>
+
+                <div className="min-h-0 flex-1">
+                  <CodeEditor
+                    key={`${activeProblemMeta.problemKey}-${activeLanguage}`}
+                    value={currentCode}
+                    onChange={handleCodeChange}
+                    language={activeLanguage}
+                    height="100%"
+                  />
+                </div>
+
+                {/* Editor Action Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setRightTab('assistant')}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/35 bg-indigo-500/10 px-3 py-1.5 text-xs font-semibold text-indigo-300 transition-colors hover:bg-indigo-500/20"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Ask AI Assistant
+                  </button>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-slate-500">Auto-saved to browser</span>
+                    {!isEvaluated && (
+                      <button
+                        type="button"
+                        onClick={() => setIsEvalDialogOpen(true)}
+                        disabled={isEvaluating}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-50"
+                      >
+                        <ClipboardCheck className="h-3.5 w-3.5" />
+                        End &amp; Evaluate
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* Tab 2: AI Assistant */
+              <AIChatPanel
+                settings={settings}
+                messages={problemSession.messages}
+                usedTokens={problemSession.usedTokens}
+                isSending={isSending}
+                error={chatError}
+                disabled={isEvaluated}
+                onSend={handleSendMessage}
+                onInsertCode={handleInsertAssistantCode}
+                onDismissError={() => setChatError(null)}
+                onOpenSettings={onOpenSettings}
               />
-            </div>
+            )}
           </section>
-
-          {/* Right Pane: Your Coding Assistant */}
-          {isAssistantOpen && (
-            <AIChatPanel
-              settings={settings}
-              messages={problemSession.messages}
-              usedTokens={problemSession.usedTokens}
-              isSending={isSending}
-              error={chatError}
-              disabled={isEvaluated}
-              onSend={handleSendMessage}
-              onInsertCode={handleInsertAssistantCode}
-              onDismissError={() => setChatError(null)}
-              onOpenSettings={onOpenSettings}
-              onHideAssistant={() => setIsAssistantOpen(false)}
-            />
-          )}
         </div>
       </main>
 
@@ -753,7 +839,7 @@ export function AICodingSandbox({
       <ConfirmDialog
         isOpen={isResetCodeDialogOpen}
         title="Reset starter code?"
-        description={`Your current ${problemSession.language === 'cpp' ? 'C++' : 'Java'} editable code for this problem will be replaced with the original starter template.`}
+        description={`Your current ${LANG_LABELS[activeLanguage]} editable code for this problem will be replaced with the original starter template.`}
         confirmLabel="Reset Code"
         cancelLabel="Cancel"
         variant="danger"
@@ -764,7 +850,7 @@ export function AICodingSandbox({
       <ConfirmDialog
         isOpen={isRetakeDialogOpen}
         title="Give test again from scratch?"
-        description="This will start a fresh 45-minute timer and clear your current code edits, edge-case checks, chat history, and token counter for this problem. Past evaluated attempts remain saved in your Dashboard."
+        description="This will start a fresh 45-minute timer and clear your current code edits, chat history, and token counter for this problem. Past evaluated attempts remain saved in your Dashboard."
         confirmLabel="Give Test Again"
         cancelLabel="Continue Current Attempt"
         variant="warning"
