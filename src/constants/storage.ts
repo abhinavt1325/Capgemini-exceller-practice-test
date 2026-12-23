@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   provider: 'mock',
   geminiApiKey: '',
   groqApiKey: '',
+  compilerApiKey: '',
   preferredLanguage: 'cpp',
 };
 

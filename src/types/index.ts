@@ -102,6 +102,7 @@ export interface AppSettings {
   provider: AIProvider;
   geminiApiKey: string;
   groqApiKey: string;
+  compilerApiKey: string;
   preferredLanguage: SupportedLanguage;
 }
 

@@ -395,6 +395,8 @@ export function AICodingSandbox({
         activeChallenge.readOnlyBoilerplate,
         currentCode,
         activeChallenge.testCases,
+        settings.compilerApiKey,
+        { settings, problemTitle: activeChallenge.title },
       );
       setTestSummary(result);
     } finally {

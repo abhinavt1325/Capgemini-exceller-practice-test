@@ -2,7 +2,7 @@ import { GEMINI_MODEL, GROQ_MODEL } from '../services/aiClient';
 import type { AIProvider, AppSettings, DebugLanguage, TestCase } from '../types';
 import { getActiveModeLabel } from './validators';
 
-const PISTON_EXECUTE_URL = 'https://emkc.org/api/v2/piston/execute';
+const PISTON_EXECUTE_URL = 'https://api.onlinecompiler.io/api/v2/piston/execute';
 const REQUEST_TIMEOUT_MS = 18000;
 const RATE_LIMIT_DELAY_MS = 260;
 
@@ -106,6 +106,8 @@ export async function runCodeWithPiston(
   readOnlyBoilerplate: string,
   userCode: string,
   testCases: readonly TestCase[],
+  compilerApiKey?: string,
+  fallbackContext?: { settings: AppSettings; problemTitle: string },
 ): Promise<RunTestsSummary> {
   if (testCases.length === 0) {
     return {
@@ -113,6 +115,38 @@ export async function runCodeWithPiston(
       results: [],
       passedCount: 0,
       totalCount: 0,
+    };
+  }
+
+  const trimmedKey = (compilerApiKey ?? fallbackContext?.settings.compilerApiKey ?? '').trim();
+
+  // If no OnlineCompiler.io key is saved, skip the compiler call and fall back cleanly to AI verification
+  if (!trimmedKey) {
+    if (fallbackContext) {
+      const aiSummary = await verifyCodeWithAI(
+        fallbackContext.settings,
+        fallbackContext.problemTitle,
+        language,
+        readOnlyBoilerplate,
+        userCode,
+        testCases,
+      );
+      return {
+        ...aiSummary,
+        serviceError:
+          aiSummary.serviceError ??
+          'No OnlineCompiler.io API key configured — graded via "Verify with AI" using your BYOK key.',
+        canVerifyWithAI: false,
+      };
+    }
+    return {
+      engine: 'piston',
+      results: [],
+      passedCount: 0,
+      totalCount: testCases.length,
+      serviceError:
+        'No OnlineCompiler.io API key configured. Add one in Settings or use "Verify with AI" with your Gemini/Groq key.',
+      canVerifyWithAI: true,
     };
   }
 
@@ -129,7 +163,10 @@ export async function runCodeWithPiston(
     try {
       const response = await fetchWithTimeout(PISTON_EXECUTE_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: trimmedKey,
+        },
         body: JSON.stringify({
           language: pistonLanguageId(language),
           version: '*',
@@ -143,10 +180,27 @@ export async function runCodeWithPiston(
       if (!response.ok) {
         const statusHint =
           response.status === 429
-            ? 'Piston API rate limit reached (HTTP 429).'
+            ? 'OnlineCompiler.io rate limit reached (HTTP 429).'
             : response.status === 401 || response.status === 403
-              ? `Piston public endpoint rejected request (HTTP ${response.status} — whitelist/auth required).`
-              : `Piston execution service returned HTTP ${response.status}.`;
+              ? `OnlineCompiler.io rejected the compiler key (HTTP ${response.status}).`
+              : `OnlineCompiler.io returned HTTP ${response.status}.`;
+
+        if (fallbackContext && (response.status === 401 || response.status === 403)) {
+          const aiSummary = await verifyCodeWithAI(
+            fallbackContext.settings,
+            fallbackContext.problemTitle,
+            language,
+            readOnlyBoilerplate,
+            userCode,
+            testCases,
+          );
+          return {
+            ...aiSummary,
+            serviceError: `${statusHint} Fell back to "Verify with AI" using your saved BYOK key.`,
+            canVerifyWithAI: false,
+          };
+        }
+
         return {
           engine: 'piston',
           results,
@@ -220,10 +274,27 @@ export async function runCodeWithPiston(
     } catch (error: unknown) {
       const reason =
         error instanceof DOMException && error.name === 'AbortError'
-          ? 'Piston API request timed out.'
+          ? 'OnlineCompiler.io request timed out.'
           : error instanceof Error
-            ? `Piston API unreachable (${error.message}).`
-            : 'Unable to reach Piston execution API.';
+            ? `OnlineCompiler.io unreachable (${error.message}).`
+            : 'Unable to reach OnlineCompiler.io execution API.';
+
+      if (fallbackContext) {
+        const aiSummary = await verifyCodeWithAI(
+          fallbackContext.settings,
+          fallbackContext.problemTitle,
+          language,
+          readOnlyBoilerplate,
+          userCode,
+          testCases,
+        );
+        return {
+          ...aiSummary,
+          serviceError: `${reason} Fell back to "Verify with AI" using your saved BYOK key.`,
+          canVerifyWithAI: false,
+        };
+      }
+
       return {
         engine: 'piston',
         results,

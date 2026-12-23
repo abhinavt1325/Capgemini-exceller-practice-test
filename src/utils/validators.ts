@@ -30,6 +30,7 @@ export function isValidAppSettings(value: unknown): value is AppSettings {
     isAIProvider(value.provider) &&
     typeof value.geminiApiKey === 'string' &&
     typeof value.groqApiKey === 'string' &&
+    (value.compilerApiKey === undefined || typeof value.compilerApiKey === 'string') &&
     isSupportedLanguage(value.preferredLanguage)
   );
 }
@@ -44,6 +45,10 @@ export function normalizeAppSettings(value: unknown): AppSettings {
       typeof value.geminiApiKey === 'string' ? value.geminiApiKey : DEFAULT_SETTINGS.geminiApiKey,
     groqApiKey:
       typeof value.groqApiKey === 'string' ? value.groqApiKey : DEFAULT_SETTINGS.groqApiKey,
+    compilerApiKey:
+      typeof value.compilerApiKey === 'string'
+        ? value.compilerApiKey
+        : DEFAULT_SETTINGS.compilerApiKey,
     preferredLanguage: isSupportedLanguage(value.preferredLanguage)
       ? value.preferredLanguage
       : DEFAULT_SETTINGS.preferredLanguage,

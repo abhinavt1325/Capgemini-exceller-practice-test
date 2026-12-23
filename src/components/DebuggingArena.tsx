@@ -275,6 +275,8 @@ export function DebuggingArena({
         activeVariant.readOnlyBoilerplate,
         currentCode,
         activeChallenge.testCases,
+        settings.compilerApiKey,
+        { settings, problemTitle: activeChallenge.title },
       );
       setTestSummary(result);
     } finally {

@@ -45,6 +45,7 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const [showGeminiKey, setShowGeminiKey] = useState(false);
   const [showGroqKey, setShowGroqKey] = useState(false);
+  const [showCompilerKey, setShowCompilerKey] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
   const [clearNotice, setClearNotice] = useState<string | null>(null);
@@ -73,6 +74,7 @@ export function SettingsModal({
     if (!isOpen) {
       setShowGeminiKey(false);
       setShowGroqKey(false);
+      setShowCompilerKey(false);
       setTestResult(null);
       setClearNotice(null);
       setProgressResetMessage(null);
@@ -100,14 +102,17 @@ export function SettingsModal({
     }
   };
 
-  const handleClearKey = (provider: 'gemini' | 'groq') => {
+  const handleClearKey = (provider: 'gemini' | 'groq' | 'compiler') => {
     setTestResult(null);
     if (provider === 'gemini') {
       onUpdateSettings({ ...settings, geminiApiKey: '' });
       setClearNotice('Gemini API key cleared from this browser.');
-    } else {
+    } else if (provider === 'groq') {
       onUpdateSettings({ ...settings, groqApiKey: '' });
       setClearNotice('Groq API key cleared from this browser.');
+    } else {
+      onUpdateSettings({ ...settings, compilerApiKey: '' });
+      setClearNotice('OnlineCompiler.io API key cleared from this browser.');
     }
   };
 
@@ -323,6 +328,60 @@ export function SettingsModal({
                   Clear Key
                 </button>
               </div>
+            </section>
+
+            {/* OnlineCompiler.io API Key (Optional) */}
+            <section className="space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="compiler-api-key" className="text-sm font-medium text-slate-200">
+                  OnlineCompiler.io API Key (Optional)
+                </label>
+                <span className="text-[11px] font-medium text-slate-400">
+                  Live C / C++ / Java execution
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <input
+                    id="compiler-api-key"
+                    type={showCompilerKey ? 'text' : 'password'}
+                    value={settings.compilerApiKey ?? ''}
+                    onChange={(event) => {
+                      setClearNotice(null);
+                      onUpdateSettings({ ...settings, compilerApiKey: event.target.value });
+                    }}
+                    placeholder="Optional compiler API key..."
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 pr-10 font-mono text-sm text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCompilerKey((prev) => !prev)}
+                    aria-label={
+                      showCompilerKey
+                        ? 'Hide OnlineCompiler.io API key'
+                        : 'Show OnlineCompiler.io API key'
+                    }
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-200"
+                  >
+                    {showCompilerKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleClearKey('compiler')}
+                  disabled={(settings.compilerApiKey ?? '').length === 0}
+                  title="Clear OnlineCompiler.io API key"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-rose-500/50 hover:bg-rose-500/10 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Clear Key
+                </button>
+              </div>
+              <p className="text-xs text-slate-400">
+                Leave blank to use your Gemini/Groq key via &apos;Verify with AI&apos; instead.
+              </p>
             </section>
 
             {/* Test Connection & Feedback */}
