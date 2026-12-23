@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { MCQPractice } from './components/MCQPractice';
 import { Navbar } from './components/Navbar';
 import { PhasePlaceholder } from './components/PhasePlaceholder';
 import { SettingsModal } from './components/SettingsModal';
@@ -9,12 +10,13 @@ import {
   STORAGE_KEYS,
 } from './constants/storage';
 import { removeStorageKeys, useLocalStorage } from './hooks/useLocalStorage';
-import type { AppSettings, NavTab, ProgressState } from './types';
+import type { AppSettings, MCQAttemptRecord, NavTab, ProgressState } from './types';
 import { isValidAppSettings, isValidProgressState } from './utils/validators';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [resetEpoch, setResetEpoch] = useState(0);
 
   const [settings, setSettings] = useLocalStorage<AppSettings>(
     STORAGE_KEYS.SETTINGS,
@@ -28,9 +30,25 @@ export function App() {
     isValidProgressState,
   );
 
+  const handleRecordMCQAttempt = useCallback(
+    (attempt: MCQAttemptRecord) => {
+      setProgress((prev) => {
+        if (prev.mcqAttempts.some((existing) => existing.id === attempt.id)) {
+          return prev;
+        }
+        return {
+          ...prev,
+          mcqAttempts: [attempt, ...prev.mcqAttempts],
+        };
+      });
+    },
+    [setProgress],
+  );
+
   const handleResetProgress = useCallback(() => {
     removeStorageKeys(ALL_PROGRESS_KEYS);
     setProgress(DEFAULT_PROGRESS);
+    setResetEpoch((prev) => prev + 1);
   }, [setProgress]);
 
   return (
@@ -43,12 +61,16 @@ export function App() {
       />
 
       <div className="flex-1">
-        <PhasePlaceholder
-          activeTab={activeTab}
-          settings={settings}
-          onSelectTab={setActiveTab}
-          onOpenSettings={() => setIsSettingsOpen(true)}
-        />
+        {activeTab === 'mcq' ? (
+          <MCQPractice key={`mcq-${resetEpoch}`} onRecordAttempt={handleRecordMCQAttempt} />
+        ) : (
+          <PhasePlaceholder
+            activeTab={activeTab}
+            settings={settings}
+            onSelectTab={setActiveTab}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+          />
+        )}
       </div>
 
       <footer className="border-t border-slate-900 bg-slate-950 px-4 py-4 text-center text-xs text-slate-500">

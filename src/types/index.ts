@@ -107,6 +107,21 @@ export interface ProgressState {
   aiCodingAttempts: AICodingAttemptRecord[];
 }
 
+export type MCQSessionStatus = 'idle' | 'in_progress' | 'submitted';
+
+export interface MCQSessionState {
+  status: MCQSessionStatus;
+  attemptId: string | null;
+  startedAt: number | null;
+  endTimestamp: number | null;
+  submittedAt: number | null;
+  timedOut: boolean;
+  currentIndex: number;
+  answers: Record<string, number>;
+  markedIds: string[];
+  visitedIds: string[];
+}
+
 export interface ConnectionTestResult {
   ok: boolean;
   statusCode?: number;

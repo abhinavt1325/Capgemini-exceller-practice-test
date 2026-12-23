@@ -1,5 +1,12 @@
 import { DEFAULT_PROGRESS, DEFAULT_SETTINGS, SCHEMA_VERSION } from '../constants/storage';
-import type { AIProvider, AppSettings, ProgressState, SupportedLanguage } from '../types';
+import type {
+  AIProvider,
+  AppSettings,
+  MCQSessionState,
+  MCQSessionStatus,
+  ProgressState,
+  SupportedLanguage,
+} from '../types';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -58,6 +65,32 @@ export function normalizeProgressState(value: unknown): ProgressState {
     return DEFAULT_PROGRESS;
   }
   return value;
+}
+
+function isMCQSessionStatus(value: unknown): value is MCQSessionStatus {
+  return value === 'idle' || value === 'in_progress' || value === 'submitted';
+}
+
+export function isValidMCQSession(value: unknown): value is MCQSessionState {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const hasValidNumbers =
+    (value.startedAt === null || typeof value.startedAt === 'number') &&
+    (value.endTimestamp === null || typeof value.endTimestamp === 'number') &&
+    (value.submittedAt === null || typeof value.submittedAt === 'number') &&
+    typeof value.currentIndex === 'number' &&
+    Number.isInteger(value.currentIndex);
+
+  return (
+    isMCQSessionStatus(value.status) &&
+    (value.attemptId === null || typeof value.attemptId === 'string') &&
+    typeof value.timedOut === 'boolean' &&
+    hasValidNumbers &&
+    isRecord(value.answers) &&
+    Array.isArray(value.markedIds) &&
+    Array.isArray(value.visitedIds)
+  );
 }
 
 export function getActiveModeLabel(settings: AppSettings): {
