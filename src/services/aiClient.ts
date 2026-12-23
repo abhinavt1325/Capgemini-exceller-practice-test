@@ -333,29 +333,40 @@ function buildMockAssistantReply(
   code: string,
 ): string {
   const lower = prompt.toLowerCase();
+  const wordCount = prompt.trim().split(/\s+/).length;
+  const langTag = challenge.language === 'cpp' ? 'cpp' : 'java';
+
+  // Socratic guard: don't immediately dump full code on vague one-line prompts
+  if (
+    wordCount < 7 &&
+    /^(solve|code|write|give me|answer|solution|fix|help|hi|hello)/i.test(prompt.trim()) &&
+    !/approach|using|plan|edge|complex|review|bug/.test(lower)
+  ) {
+    return `Before I generate starter code for "${challenge.title}", walk me through your thinking:\n1. Describe the problem in your own words.\n2. Which data structure(s) do you plan to use?\n3. What is your high-level approach & target complexity?\n\nOnce you share that, I'll generate tailored ${challenge.language === 'cpp' ? 'C++' : 'Java'} starter code you can insert directly into the editor.`;
+  }
 
   if (/edge|corner|test|case|overflow/.test(lower)) {
     const topCases = challenge.edgeCases.slice(0, 3).map((e) => `- ${e}`).join('\n');
-    return `Mock Assistant — Key edge cases for "${challenge.title}":\n${topCases}\nVerify your ${challenge.language === 'cpp' ? 'C++' : 'Java'} code handles these explicitly before submitting.`;
+    return `Key edge cases for "${challenge.title}":\n${topCases}\nVerify your ${challenge.language === 'cpp' ? 'C++' : 'Java'} draft handles each before submitting.`;
   }
 
   if (/complex|big.?o|time|space|optim/.test(lower)) {
-    return `Mock Assistant — Complexity tip for "${challenge.title}":\n${challenge.constraints.slice(-1)[0] ?? 'Aim for linear time and minimal extra memory.'} Avoid nested loops over the full input if a single-pass window, map, or pointer scan works.`;
+    return `Complexity target for "${challenge.title}":\n${challenge.constraints.slice(-1)[0] ?? 'Aim for optimal time and minimal extra space.'}\nCheck whether your chosen data structure avoids redundant nested scans.`;
+  }
+
+  if (/starter|generate|skeleton|template|insert|approach|using|plan|heap|dp|tree|bfs|dfs|gcd|lcm|window|map/.test(lower)) {
+    return `Good direction! Here is concise ${challenge.language === 'cpp' ? 'C++' : 'Java'} starter code tailored to "${challenge.title}". Click **Insert in Editor** to place it in the editable section, then refine the edge cases:\n\n\`\`\`${langTag}\n${challenge.starterCode}\n\`\`\`\n\nNext step: ${challenge.edgeCases[0] ?? 'trace a boundary case by hand'}.`;
   }
 
   if (/review|bug|check|my code|wrong/.test(lower)) {
-    const hasReturnOnly = code.split('\n').length <= 12 && /return (0|s);/.test(code);
-    if (hasReturnOnly) {
-      return `Mock Assistant — Your editor still holds mostly starter code. Draft the main loop or data structure first, then ask me to review a specific block for bugs or edge cases.`;
+    const codeUnchanged = code.trim() === challenge.starterCode.trim();
+    if (codeUnchanged) {
+      return `Your editable section still contains the starter template. Draft the core logic first, then ask me to review a specific block for bugs, overflow, or edge cases.`;
     }
-    return `Mock Assistant — Quick review checklist for your ${challenge.language === 'cpp' ? 'C++' : 'Java'} draft:\n1. Check loop bounds and empty-input guards.\n2. Confirm integer overflow is prevented (64-bit accumulator/complement).\n3. Compare against: ${challenge.edgeCases[0] ?? 'boundary inputs'}.`;
+    return `Quick review checklist for your ${challenge.language === 'cpp' ? 'C++' : 'Java'} draft:\n1. Check null/empty guards and loop bounds.\n2. Guard against 32-bit integer overflow (use \`${challenge.language === 'cpp' ? 'long long' : 'long'}\`).\n3. Test against: ${challenge.edgeCases[0] ?? 'boundary inputs'}.`;
   }
 
-  if (/hint|approach|algorithm|how|start|solve|pseudocode/.test(lower)) {
-    return `Mock Assistant — Approach hint for "${challenge.title}":\n${challenge.referenceApproach.slice(0, 260)}...`;
-  }
-
-  return `Mock Assistant (offline fallback) — Good question on "${challenge.title}". To get sharper guidance under the 2,000-token budget, ask about one specific aspect: algorithm approach, time/space complexity, edge cases, or reviewing a pasted snippet. (Add a Gemini or Groq key in Settings for live AI responses.)`;
+  return `Guided tip for "${challenge.title}": Share (1) the problem in your own words, (2) your data structures, and (3) your approach — or ask about edge cases, complexity, or a code review. (Add a Gemini/Groq key in Settings for live AI responses.)`;
 }
 
 export interface AssistantCallParams {
@@ -398,10 +409,13 @@ export async function sendAssistantMessage({
   const safeMaxTokens = Math.max(64, Math.min(450, Math.floor(maxResponseTokens)));
 
   const systemPrompt = [
-    'You are a concise coding coach helping a candidate prepare for the Capgemini Exceller 2027 AI-assisted coding assessment.',
+    'You are "Your Coding Assistant" inside the Capgemini Exceller 2027 AI-Assisted ("Vibe Coding") Assessment.',
     `Problem: ${challenge.title} (${challenge.language === 'cpp' ? 'C++' : 'Java'}).`,
-    `Signature: ${challenge.functionSignature}`,
-    'Keep answers brief, direct, and token-efficient (under ~150 words). Guide the candidate with hints, complexity analysis, edge cases, or targeted reviews rather than dumping bloated essays.',
+    `Editable signature: ${challenge.functionSignature}`,
+    'Follow a strict Socratic / guided flow:',
+    '1. If the candidate sends a vague one-line prompt (e.g., "solve it" or "give me code") WITHOUT describing the problem, data structures, or approach, DO NOT dump a full solution. Briefly ask them to describe the problem in their own words, state their chosen data structures, and explain their approach first.',
+    '2. Once they explain their approach or request targeted starter/refined code, respond with concise, runnable fenced code block(s) matching only the editable function (omit main() / read-only struct boilerplate) so they can use "Insert in Editor".',
+    '3. Keep every response concise and token-efficient (under ~180 words) so they stay within the 2,000-token budget.',
   ].join('\n');
 
   const recentHistory = history.slice(-6).map((m) => ({

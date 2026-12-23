@@ -127,12 +127,25 @@ export function Dashboard({ progress, settings, onSelectTab, onOpenSettings }: D
         attempt.totalQuestions > 0
           ? Math.round((attempt.correctCount / attempt.totalQuestions) * 100)
           : 0;
+      let breakdownText = `Time taken: ${formatSecondsMMSS(attempt.durationSeconds)}`;
+      if (attempt.sectionScores) {
+        const ai = attempt.sectionScores.AI_LITERACY;
+        const tech = attempt.sectionScores.TECHNICAL_ASSESSMENT;
+        breakdownText += ` • AI Literacy ${ai.correct}/${ai.total}, Technical ${tech.correct}/${tech.total}`;
+      } else if (attempt.categoryScores) {
+        const ai = attempt.categoryScores.AI_LITERACY;
+        const cs = attempt.categoryScores.CORE_CS;
+        const ps = attempt.categoryScores.PSEUDOCODE;
+        if (ai && cs && ps) {
+          breakdownText += ` • AI ${ai.correct}/${ai.total}, CS ${cs.correct}/${cs.total}, Pseudo ${ps.correct}/${ps.total}`;
+        }
+      }
       items.push({
         id: attempt.id,
         kind: 'mcq',
         timestamp: attempt.completedAt,
         title: `MCQ Assessment (${attempt.totalQuestions} Questions)`,
-        subtitle: `Time taken: ${formatSecondsMMSS(attempt.durationSeconds)} • AI ${attempt.categoryScores.AI_LITERACY.correct}/${attempt.categoryScores.AI_LITERACY.total}, CS ${attempt.categoryScores.CORE_CS.correct}/${attempt.categoryScores.CORE_CS.total}, Pseudo ${attempt.categoryScores.PSEUDOCODE.correct}/${attempt.categoryScores.PSEUDOCODE.total}`,
+        subtitle: breakdownText,
         metric: `${attempt.correctCount}/${attempt.totalQuestions} (${pct}%)`,
         metricTone: pct >= 80 ? 'emerald' : pct >= 50 ? 'amber' : 'rose',
       });
@@ -144,7 +157,7 @@ export function Dashboard({ progress, settings, onSelectTab, onOpenSettings }: D
         kind: 'debug',
         timestamp: attempt.completedAt,
         title: attempt.title,
-        subtitle: `${attempt.language === 'cpp' ? 'C++' : 'Java'} • ${
+        subtitle: `${attempt.language === 'c' ? 'C' : attempt.language === 'cpp' ? 'C++' : 'Java'} • ${
           attempt.revealedDiff ? 'Diff viewed' : 'Solved without diff'
         }${attempt.usedHint ? ' • Hint used' : ''}`,
         metric: attempt.revealedDiff ? 'Completed (Diff)' : 'Completed Solo',
@@ -345,14 +358,14 @@ export function Dashboard({ progress, settings, onSelectTab, onOpenSettings }: D
                 <CheckSquare className="h-5 w-5" />
               </div>
               <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-                <Clock className="h-3.5 w-3.5" /> 25 min
+                <Clock className="h-3.5 w-3.5" /> 45 min
               </span>
             </div>
             <h2 className="mt-4 text-base font-semibold text-slate-100 group-hover:text-sky-300">
               MCQ Practice
             </h2>
             <p className="mt-1 text-sm text-slate-400">
-              20 timed questions across AI Literacy, Core CS, and Pseudocode.
+              40 timed questions across AI Literacy (20) and Technical Assessment (20).
             </p>
           </div>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-sky-400">
@@ -378,7 +391,7 @@ export function Dashboard({ progress, settings, onSelectTab, onOpenSettings }: D
               Debugging Arena
             </h2>
             <p className="mt-1 text-sm text-slate-400">
-              6 C++ &amp; Java bug hunts with line-by-line fix diff viewer.
+              {debugBank.length} C, C++ &amp; Java bug hunts with side-by-side diff viewer.
             </p>
           </div>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-amber-400">
@@ -404,7 +417,7 @@ export function Dashboard({ progress, settings, onSelectTab, onOpenSettings }: D
               AI-Assisted Coding
             </h2>
             <p className="mt-1 text-sm text-slate-400">
-              3 coding problems with a strict 2,000-token assistant budget.
+              7 coding problems with guided assistant &amp; 2,000-token budget.
             </p>
           </div>
           <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-emerald-400">

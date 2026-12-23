@@ -88,10 +88,10 @@ export function EvaluationSummaryCard({
           <button
             type="button"
             onClick={onStartNewSession}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-100 transition-colors hover:bg-slate-700"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-500"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            New Attempt
+            Give Test Again
           </button>
         </div>
       </div>

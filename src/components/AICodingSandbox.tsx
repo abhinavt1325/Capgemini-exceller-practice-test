@@ -3,9 +3,11 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronUp,
-  Clock,
   ClipboardCheck,
+  Clock,
   Loader2,
+  Lock,
+  MessageSquare,
   Play,
   RotateCcw,
   Sparkles,
@@ -98,7 +100,10 @@ export function AICodingSandbox({
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [isEvalDialogOpen, setIsEvalDialogOpen] = useState(false);
   const [isResetCodeDialogOpen, setIsResetCodeDialogOpen] = useState(false);
+  const [isRetakeDialogOpen, setIsRetakeDialogOpen] = useState(false);
   const [showReferenceApproach, setShowReferenceApproach] = useState(false);
+  const [showBoilerplate, setShowBoilerplate] = useState(true);
+  const [isAssistantOpen, setIsAssistantOpen] = useState(true);
 
   const activeProblemMeta =
     AI_CODING_PROBLEMS.find((p) => p.problemKey === session.selectedProblemKey) ??
@@ -194,6 +199,10 @@ export function AICodingSandbox({
     }));
   };
 
+  const handleInsertAssistantCode = (snippet: string) => {
+    handleCodeChange(snippet);
+  };
+
   const handleToggleEdgeCase = (index: number) => {
     updateProblemSession(activeProblemMeta.problemKey, (prev) => {
       const exists = prev.checkedEdgeCases.includes(index);
@@ -204,13 +213,6 @@ export function AICodingSandbox({
           : [...prev.checkedEdgeCases, index],
       };
     });
-  };
-
-  const handleResetStarterCode = () => {
-    if (currentCode === activeChallenge.starterCode) {
-      return;
-    }
-    setIsResetCodeDialogOpen(true);
   };
 
   const confirmResetStarterCode = () => {
@@ -236,7 +238,11 @@ export function AICodingSandbox({
     const promptTokens = estimateTokens(prompt);
     const remainingTokens = Math.max(0, TOKEN_BUDGET_LIMIT - snapshot.usedTokens);
 
-    if (snapshot.usedTokens >= TOKEN_BUDGET_LIMIT || promptTokens <= 0 || promptTokens > remainingTokens) {
+    if (
+      snapshot.usedTokens >= TOKEN_BUDGET_LIMIT ||
+      promptTokens <= 0 ||
+      promptTokens > remainingTokens
+    ) {
       setChatError({
         label: 'Budget Exceeded',
         message: 'This prompt exceeds your remaining 2,000-token budget.',
@@ -346,14 +352,34 @@ export function AICodingSandbox({
     }
   };
 
-  const handleStartNewSession = () => {
+  const performGiveTestAgain = () => {
+    const now = Date.now();
     const fresh = createDefaultProblemSession(
       activeProblemMeta.problemKey,
       problemSession.language,
     );
-    updateProblemSession(activeProblemMeta.problemKey, () => fresh);
+    updateProblemSession(activeProblemMeta.problemKey, () => ({
+      ...fresh,
+      attemptId: `aic-${activeProblemMeta.problemKey}-${now}`,
+      startedAt: now,
+      endTimestamp: now + AI_CODING_DURATION_SECONDS * 1000,
+    }));
     setChatError(null);
     setShowReferenceApproach(false);
+    setIsAssistantOpen(true);
+    setIsRetakeDialogOpen(false);
+  };
+
+  const handleGiveTestAgainClick = () => {
+    const hasProgress =
+      timer.isRunning ||
+      problemSession.messages.length > 0 ||
+      currentCode !== activeChallenge.starterCode;
+    if (!isEvaluated && hasProgress) {
+      setIsRetakeDialogOpen(true);
+    } else {
+      performGiveTestAgain();
+    }
   };
 
   const isEvaluated = problemSession.evaluation !== null;
@@ -367,16 +393,81 @@ export function AICodingSandbox({
         ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
         : 'border-slate-700 bg-slate-900 text-slate-100';
 
+  const gridColumnsClass = isAssistantOpen
+    ? 'xl:grid-cols-[minmax(280px,0.85fr)_minmax(380px,1.25fr)_minmax(330px,1fr)]'
+    : 'xl:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.6fr)]';
+
   return (
     <>
-      <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
-        {/* Top Bar: Problem Selector, Timer, Evaluate */}
-        <section className="mb-5 flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-4 lg:flex-row lg:items-center">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="mr-2 flex items-center gap-2">
+      <main className="mx-auto max-w-[1640px] px-4 py-6 sm:px-6">
+        {/* Top Bar: Problem Selector, Timer, Retake, Evaluate */}
+        <section className="mb-5 flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <Sparkles className="h-4 w-4 text-emerald-400" />
-              <h1 className="text-base font-semibold text-slate-100">AI-Assisted Coding</h1>
+              <h1 className="text-base font-semibold text-slate-100">
+                AI-Assisted Coding (Vibe Coding)
+              </h1>
+              <span className="hidden text-xs text-slate-500 sm:inline">
+                • 45 min • 2,000-token budget
+              </span>
             </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {isTimerStarted ? (
+                <div
+                  className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-sm font-semibold tabular-nums ${timerTone}`}
+                >
+                  <Clock className="h-4 w-4" />
+                  <span>
+                    {isEvaluated
+                      ? 'Evaluated'
+                      : problemSession.timedOut
+                        ? '00:00 (Time Up)'
+                        : timer.formattedTime}
+                  </span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleStartTimer}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-500"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Start 45-Min Timer
+                </button>
+              )}
+
+              {(isEvaluated || isTimerStarted || problemSession.messages.length > 0) && (
+                <button
+                  type="button"
+                  onClick={handleGiveTestAgainClick}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition-colors hover:bg-indigo-500/25"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Give Test Again
+                </button>
+              )}
+
+              {!isEvaluated && (
+                <button
+                  type="button"
+                  onClick={() => setIsEvalDialogOpen(true)}
+                  disabled={isEvaluating}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isEvaluating ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <ClipboardCheck className="h-3.5 w-3.5" />
+                  )}
+                  {isEvaluating ? 'Evaluating…' : 'End & Evaluate Session'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
             {AI_CODING_PROBLEMS.map((problem) => {
               const isSelected = problem.problemKey === activeProblemMeta.problemKey;
               const entry = session.problems[problem.problemKey];
@@ -392,6 +483,17 @@ export function AICodingSandbox({
                   }`}
                 >
                   <span>{problem.title}</span>
+                  <span
+                    className={`rounded px-1 py-0.5 text-[10px] ${
+                      problem.difficulty === 'Hard'
+                        ? 'bg-rose-500/15 text-rose-300'
+                        : problem.difficulty === 'Medium'
+                          ? 'bg-amber-500/15 text-amber-300'
+                          : 'bg-emerald-500/15 text-emerald-300'
+                    }`}
+                  >
+                    {problem.difficulty}
+                  </span>
                   {entry?.evaluation && (
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" title="Evaluated" />
                   )}
@@ -399,61 +501,9 @@ export function AICodingSandbox({
               );
             })}
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {isTimerStarted ? (
-              <div
-                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-sm font-semibold tabular-nums ${timerTone}`}
-              >
-                <Clock className="h-4 w-4" />
-                <span>
-                  {isEvaluated
-                    ? 'Evaluated'
-                    : problemSession.timedOut
-                      ? '00:00 (Time Up)'
-                      : timer.formattedTime}
-                </span>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={handleStartTimer}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-500"
-              >
-                <Play className="h-3.5 w-3.5" />
-                Start 45-Min Timer
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                if (isEvaluated) {
-                  handleStartNewSession();
-                } else {
-                  setIsEvalDialogOpen(true);
-                }
-              }}
-              disabled={isEvaluating}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isEvaluating ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : isEvaluated ? (
-                <RotateCcw className="h-3.5 w-3.5" />
-              ) : (
-                <ClipboardCheck className="h-3.5 w-3.5" />
-              )}
-              {isEvaluating
-                ? 'Evaluating…'
-                : isEvaluated
-                  ? 'Start New Session'
-                  : 'End & Evaluate Session'}
-            </button>
-          </div>
         </section>
 
-        {/* Evaluation Results Banner (when evaluated) */}
+        {/* Evaluation Results Banner */}
         {problemSession.evaluation && (
           <EvaluationSummaryCard
             score={problemSession.evaluation}
@@ -461,14 +511,14 @@ export function AICodingSandbox({
             warning={problemSession.evaluationWarning}
             tokensUsed={problemSession.usedTokens}
             problemTitle={activeProblemMeta.title}
-            onStartNewSession={handleStartNewSession}
+            onStartNewSession={performGiveTestAgain}
           />
         )}
 
         {/* 3-Pane Responsive Workspace */}
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(280px,0.9fr)_minmax(380px,1.25fr)_minmax(320px,1fr)]">
+        <div className={`grid grid-cols-1 gap-4 ${gridColumnsClass}`}>
           {/* Left Pane: Problem Details & Edge Cases Checklist */}
-          <section className="flex max-h-[620px] flex-col gap-5 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900/75 p-5">
+          <section className="flex max-h-[640px] flex-col gap-5 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900/75 p-5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-300">
@@ -476,9 +526,11 @@ export function AICodingSandbox({
                 </span>
                 <span
                   className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                    activeProblemMeta.difficulty === 'Easy'
-                      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                      : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                    activeProblemMeta.difficulty === 'Hard'
+                      ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+                      : activeProblemMeta.difficulty === 'Medium'
+                        ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                        : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
                   }`}
                 >
                   {activeProblemMeta.difficulty}
@@ -549,7 +601,6 @@ export function AICodingSandbox({
               </div>
             </div>
 
-            {/* Collapsible Reference Approach */}
             <div className="rounded-xl border border-slate-800 bg-slate-950/50">
               <button
                 type="button"
@@ -571,8 +622,8 @@ export function AICodingSandbox({
             </div>
           </section>
 
-          {/* Center Pane: Code Editor & Language Toggle */}
-          <section className="flex h-[560px] flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-4 xl:h-[620px]">
+          {/* Center Pane: Read-Only Boilerplate + Editable Monaco Editor */}
+          <section className="flex h-[580px] flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/75 p-4 xl:h-[640px]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-1">
                 {(['cpp', 'java'] as const).map((lang) => {
@@ -595,15 +646,67 @@ export function AICodingSandbox({
                 })}
               </div>
 
-              <button
-                type="button"
-                onClick={handleResetStarterCode}
-                disabled={currentCode === activeChallenge.starterCode}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reset Starter Code
-              </button>
+              <div className="flex items-center gap-2">
+                {!isAssistantOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setIsAssistantOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition-colors hover:bg-indigo-500/25"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    Show Coding Assistant
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (currentCode !== activeChallenge.starterCode) {
+                      setIsResetCodeDialogOpen(true);
+                    }
+                  }}
+                  disabled={currentCode === activeChallenge.starterCode}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset Starter Code
+                </button>
+              </div>
+            </div>
+
+            {/* Collapsible Read-Only Struct / Driver Boilerplate */}
+            {activeChallenge.readOnlyBoilerplate && (
+              <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950/70">
+                <button
+                  type="button"
+                  onClick={() => setShowBoilerplate((prev) => !prev)}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:bg-slate-900 hover:text-slate-200"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Lock className="h-3.5 w-3.5 text-slate-500" />
+                    <span>Read-only code below... (struct &amp; driver boilerplate)</span>
+                  </span>
+                  {showBoilerplate ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
+                {showBoilerplate && (
+                  <pre className="max-h-36 overflow-auto border-t border-slate-800 bg-slate-950 px-3.5 py-2.5 font-mono text-[11px] leading-relaxed text-slate-400">
+                    <code>{activeChallenge.readOnlyBoilerplate}</code>
+                  </pre>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between px-1 text-[11px]">
+              <span className="font-medium text-emerald-300">
+                Modify or complete the below code as needed...
+              </span>
+              <span className="font-mono text-slate-500">
+                {problemSession.language === 'cpp' ? 'C++' : 'Java'}
+              </span>
             </div>
 
             <div className="min-h-0 flex-1">
@@ -617,18 +720,22 @@ export function AICodingSandbox({
             </div>
           </section>
 
-          {/* Right Pane: AI Assistant Chat Panel */}
-          <AIChatPanel
-            settings={settings}
-            messages={problemSession.messages}
-            usedTokens={problemSession.usedTokens}
-            isSending={isSending}
-            error={chatError}
-            disabled={isEvaluated}
-            onSend={handleSendMessage}
-            onDismissError={() => setChatError(null)}
-            onOpenSettings={onOpenSettings}
-          />
+          {/* Right Pane: Your Coding Assistant */}
+          {isAssistantOpen && (
+            <AIChatPanel
+              settings={settings}
+              messages={problemSession.messages}
+              usedTokens={problemSession.usedTokens}
+              isSending={isSending}
+              error={chatError}
+              disabled={isEvaluated}
+              onSend={handleSendMessage}
+              onInsertCode={handleInsertAssistantCode}
+              onDismissError={() => setChatError(null)}
+              onOpenSettings={onOpenSettings}
+              onHideAssistant={() => setIsAssistantOpen(false)}
+            />
+          )}
         </div>
       </main>
 
@@ -646,12 +753,23 @@ export function AICodingSandbox({
       <ConfirmDialog
         isOpen={isResetCodeDialogOpen}
         title="Reset starter code?"
-        description={`Your current ${problemSession.language === 'cpp' ? 'C++' : 'Java'} code for this problem will be replaced with the original starter template.`}
+        description={`Your current ${problemSession.language === 'cpp' ? 'C++' : 'Java'} editable code for this problem will be replaced with the original starter template.`}
         confirmLabel="Reset Code"
         cancelLabel="Cancel"
         variant="danger"
         onConfirm={confirmResetStarterCode}
         onCancel={() => setIsResetCodeDialogOpen(false)}
+      />
+
+      <ConfirmDialog
+        isOpen={isRetakeDialogOpen}
+        title="Give test again from scratch?"
+        description="This will start a fresh 45-minute timer and clear your current code edits, edge-case checks, chat history, and token counter for this problem. Past evaluated attempts remain saved in your Dashboard."
+        confirmLabel="Give Test Again"
+        cancelLabel="Continue Current Attempt"
+        variant="warning"
+        onConfirm={performGiveTestAgain}
+        onCancel={() => setIsRetakeDialogOpen(false)}
       />
     </>
   );

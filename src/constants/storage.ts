@@ -5,16 +5,19 @@ export const SCHEMA_VERSION = 1;
 export const STORAGE_KEYS = {
   SETTINGS: 'excellerprep_settings_v1',
   PROGRESS: 'excellerprep_progress_v1',
-  MCQ_SESSION: 'excellerprep_mcq_session_v1',
-  DEBUG_SESSION: 'excellerprep_debug_session_v1',
-  AI_CODING_SESSION: 'excellerprep_ai_coding_session_v1',
+  MCQ_SESSION: 'excellerprep_mcq_session_v2',
+  DEBUG_SESSION: 'excellerprep_debug_session_v2',
+  AI_CODING_SESSION: 'excellerprep_ai_coding_session_v2',
 } as const;
 
 export const ALL_PROGRESS_KEYS: readonly string[] = [
   STORAGE_KEYS.PROGRESS,
   STORAGE_KEYS.MCQ_SESSION,
+  'excellerprep_mcq_session_v1',
   STORAGE_KEYS.DEBUG_SESSION,
+  'excellerprep_debug_session_v1',
   STORAGE_KEYS.AI_CODING_SESSION,
+  'excellerprep_ai_coding_session_v1',
 ];
 
 export const DEFAULT_SETTINGS: AppSettings = {

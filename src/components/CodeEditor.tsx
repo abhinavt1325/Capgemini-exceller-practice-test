@@ -2,7 +2,7 @@ import { Component, useEffect, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import Editor from '@monaco-editor/react';
 import { Loader2, WifiOff } from 'lucide-react';
-import type { SupportedLanguage } from '../types';
+import type { DebugLanguage } from '../types';
 
 interface EditorErrorBoundaryProps {
   onError: () => void;
@@ -35,7 +35,7 @@ class EditorErrorBoundary extends Component<EditorErrorBoundaryProps, EditorErro
 interface CodeEditorProps {
   value: string;
   onChange: (value: string) => void;
-  language: SupportedLanguage;
+  language: DebugLanguage;
   readOnly?: boolean;
   height?: string;
 }
@@ -125,7 +125,7 @@ export function CodeEditor({
           autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"
-          aria-label={`${language === 'cpp' ? 'C++' : 'Java'} code editor`}
+          aria-label={`${language === 'c' ? 'C' : language === 'cpp' ? 'C++' : 'Java'} code editor`}
           className="min-h-0 w-full flex-1 resize-none bg-slate-950 p-4 font-mono text-sm leading-relaxed text-slate-100 focus:outline-none"
         />
       </div>
@@ -140,7 +140,7 @@ export function CodeEditor({
       <EditorErrorBoundary onError={handleMonacoError}>
         <Editor
           height="100%"
-          language={language === 'cpp' ? 'cpp' : 'java'}
+          language={language === 'java' ? 'java' : 'cpp'}
           theme="vs-dark"
           value={value}
           onChange={(nextValue) => onChange(nextValue ?? '')}

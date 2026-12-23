@@ -1,8 +1,21 @@
-export type MCQCategory = 'AI_LITERACY' | 'CORE_CS' | 'PSEUDOCODE';
+export type MCQSection = 'AI_LITERACY' | 'TECHNICAL_ASSESSMENT';
+
+export type MCQTopic =
+  | 'AI Foundations & Generative AI'
+  | 'Prompt Engineering & AI Productivity'
+  | 'Advanced AI Systems'
+  | 'Responsible AI & AI Evaluation'
+  | 'Programming Logic & Problem Solving'
+  | 'Data Structures & Algorithms'
+  | 'Software Engineering Fundamentals'
+  | 'Modern Engineering Awareness';
 
 export interface MCQQuestion {
   id: string;
-  category: MCQCategory;
+  section: MCQSection;
+  topic: MCQTopic;
+  scenario?: string;
+  scenarioGroup?: string;
   question: string;
   codeSnippet?: string;
   options: [string, string, string, string];
@@ -12,23 +25,34 @@ export interface MCQQuestion {
 
 export type SupportedLanguage = 'cpp' | 'java';
 
+export type DebugLanguage = 'c' | 'cpp' | 'java';
+
 export interface DebugBugInfo {
   line: number;
   type: 'logic' | 'syntax' | 'runtime';
   description: string;
 }
 
+export interface DebugCodeVariant {
+  readOnlyBoilerplate: string;
+  buggyCode: string;
+  fixedCode: string;
+  bugs: DebugBugInfo[];
+}
+
 export interface DebugChallenge {
   id: string;
   title: string;
   language: SupportedLanguage;
-  difficulty: 'Easy' | 'Medium';
+  difficulty: 'Easy' | 'Medium' | 'Hard';
   problemStatement: string;
   sampleInput: string;
   sampleOutput: string;
+  readOnlyBoilerplate?: string;
   buggyCode: string;
   fixedCode: string;
   bugs: DebugBugInfo[];
+  variants?: Partial<Record<DebugLanguage, DebugCodeVariant>>;
   hint: string;
 }
 
@@ -36,10 +60,12 @@ export interface AICodingChallenge {
   id: string;
   title: string;
   language: SupportedLanguage;
+  difficulty?: 'Easy' | 'Medium' | 'Hard';
   problemStatement: string;
   constraints: string[];
   functionSignature: string;
   edgeCases: string[];
+  readOnlyBoilerplate?: string;
   starterCode: string;
   referenceApproach: string;
 }
@@ -76,7 +102,9 @@ export interface MCQAttemptRecord {
   completedAt: number;
   totalQuestions: number;
   correctCount: number;
-  categoryScores: Record<MCQCategory, { correct: number; total: number }>;
+  sectionScores?: Record<MCQSection, { correct: number; total: number }>;
+  topicScores?: Record<MCQTopic, { correct: number; total: number }>;
+  categoryScores?: Record<string, { correct: number; total: number }>;
   durationSeconds: number;
 }
 
@@ -84,7 +112,7 @@ export interface DebugAttemptRecord {
   id: string;
   challengeId: string;
   title: string;
-  language: SupportedLanguage;
+  language: DebugLanguage;
   completedAt: number;
   revealedDiff: boolean;
   usedHint: boolean;
@@ -123,7 +151,9 @@ export interface MCQSessionState {
 }
 
 export interface DebugChallengeSession {
+  language: DebugLanguage;
   code: string;
+  codeByLanguage?: Partial<Record<DebugLanguage, string>>;
   startedAt: number | null;
   endTimestamp: number | null;
   usedHint: boolean;
