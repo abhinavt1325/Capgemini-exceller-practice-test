@@ -32,6 +32,10 @@ import { isValidDebugSession } from '../utils/validators';
 import { CodeEditor } from './CodeEditor';
 import { ConfirmDialog } from './ConfirmDialog';
 import { LineDiffViewer } from './LineDiffViewer';
+import { TestResultsDrawer } from './TestResultsDrawer';
+import { runCodeWithPiston, verifyCodeWithAI } from '../utils/codeRunner';
+import type { RunTestsSummary } from '../utils/codeRunner';
+import type { AppSettings } from '../types';
 
 const DEBUG_DURATION_SECONDS = 20 * 60;
 
@@ -108,10 +112,15 @@ type DifficultyFilter = 'all' | 'Easy' | 'Medium' | 'Hard';
 
 interface DebuggingArenaProps {
   preferredLanguage: SupportedLanguage;
+  settings: AppSettings;
   onRecordAttempt: (attempt: DebugAttemptRecord) => void;
 }
 
-export function DebuggingArena({ preferredLanguage, onRecordAttempt }: DebuggingArenaProps) {
+export function DebuggingArena({
+  preferredLanguage,
+  settings,
+  onRecordAttempt,
+}: DebuggingArenaProps) {
   const initialState: DebugSessionState = useMemo(
     () => ({
       selectedChallengeId: debugBank[0].id,
@@ -132,6 +141,9 @@ export function DebuggingArena({ preferredLanguage, onRecordAttempt }: Debugging
   const [isRevealDialogOpen, setIsRevealDialogOpen] = useState(false);
   const [isResetCodeDialogOpen, setIsResetCodeDialogOpen] = useState(false);
   const [isRetakeDialogOpen, setIsRetakeDialogOpen] = useState(false);
+  const [testSummary, setTestSummary] = useState<RunTestsSummary | null>(null);
+  const [isRunningTests, setIsRunningTests] = useState(false);
+  const [isVerifyingAI, setIsVerifyingAI] = useState(false);
 
   const activeChallenge =
     debugBank.find((c) => c.id === session.selectedChallengeId) ?? debugBank[0];
@@ -200,6 +212,7 @@ export function DebuggingArena({ preferredLanguage, onRecordAttempt }: Debugging
     setSession((prev) => ({ ...prev, selectedChallengeId: challengeId }));
     setRightView('editor');
     setShowHint(false);
+    setTestSummary(null);
   };
 
   const handleSelectLanguage = (nextLang: DebugLanguage) => {
@@ -248,7 +261,42 @@ export function DebuggingArena({ preferredLanguage, onRecordAttempt }: Debugging
     }));
     setRightView('editor');
     setShowHint(false);
+    setTestSummary(null);
     setIsRetakeDialogOpen(false);
+  };
+
+  const handleRunTests = async () => {
+    setRightView('editor');
+    setIsRunningTests(true);
+    setTestSummary(null);
+    try {
+      const result = await runCodeWithPiston(
+        activeLanguage,
+        activeVariant.readOnlyBoilerplate,
+        currentCode,
+        activeChallenge.testCases,
+      );
+      setTestSummary(result);
+    } finally {
+      setIsRunningTests(false);
+    }
+  };
+
+  const handleVerifyWithAI = async () => {
+    setIsVerifyingAI(true);
+    try {
+      const result = await verifyCodeWithAI(
+        settings,
+        activeChallenge.title,
+        activeLanguage,
+        activeVariant.readOnlyBoilerplate,
+        currentCode,
+        activeChallenge.testCases,
+      );
+      setTestSummary(result);
+    } finally {
+      setIsVerifyingAI(false);
+    }
   };
 
   const handleGiveTestAgainClick = () => {
@@ -532,6 +580,16 @@ export function DebuggingArena({ preferredLanguage, onRecordAttempt }: Debugging
 
             <button
               type="button"
+              onClick={() => void handleRunTests()}
+              disabled={isRunningTests || isVerifyingAI}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {isRunningTests ? 'Running…' : 'Run Tests'}
+            </button>
+
+            <button
+              type="button"
               onClick={handleMarkCompleted}
               disabled={challengeEntry.completed}
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-emerald-500/20 disabled:text-emerald-300"
@@ -747,6 +805,14 @@ export function DebuggingArena({ preferredLanguage, onRecordAttempt }: Debugging
                     height="360px"
                   />
                 </div>
+
+                <TestResultsDrawer
+                  summary={testSummary}
+                  isRunning={isRunningTests}
+                  isVerifyingAI={isVerifyingAI}
+                  onVerifyWithAI={() => void handleVerifyWithAI()}
+                  onClose={() => setTestSummary(null)}
+                />
               </div>
             ) : (
               <div className="space-y-4">

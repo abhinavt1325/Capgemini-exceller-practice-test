@@ -32,6 +32,9 @@ import { AIChatPanel } from './AIChatPanel';
 import { CodeEditor } from './CodeEditor';
 import { ConfirmDialog } from './ConfirmDialog';
 import { EvaluationSummaryCard } from './EvaluationSummaryCard';
+import { TestResultsDrawer } from './TestResultsDrawer';
+import { runCodeWithPiston, verifyCodeWithAI } from '../utils/codeRunner';
+import type { RunTestsSummary } from '../utils/codeRunner';
 
 const AI_CODING_DURATION_SECONDS = 45 * 60;
 
@@ -113,6 +116,9 @@ export function AICodingSandbox({
   const [showReferenceApproach, setShowReferenceApproach] = useState(false);
   const [showBoilerplate, setShowBoilerplate] = useState(true);
   const [insertToast, setInsertToast] = useState<string | null>(null);
+  const [testSummary, setTestSummary] = useState<RunTestsSummary | null>(null);
+  const [isRunningTests, setIsRunningTests] = useState(false);
+  const [isVerifyingAI, setIsVerifyingAI] = useState(false);
 
   const activeProblemMeta =
     AI_CODING_PROBLEMS.find((p) => p.problemKey === session.selectedProblemKey) ??
@@ -179,6 +185,7 @@ export function AICodingSandbox({
     setChatError(null);
     setShowReferenceApproach(false);
     setInsertToast(null);
+    setTestSummary(null);
   };
 
   const handleStartTimer = () => {
@@ -373,8 +380,43 @@ export function AICodingSandbox({
     setChatError(null);
     setShowReferenceApproach(false);
     setInsertToast(null);
+    setTestSummary(null);
     setRightTab('coding');
     setIsRetakeDialogOpen(false);
+  };
+
+  const handleRunTests = async () => {
+    setRightTab('coding');
+    setIsRunningTests(true);
+    setTestSummary(null);
+    try {
+      const result = await runCodeWithPiston(
+        activeLanguage,
+        activeChallenge.readOnlyBoilerplate,
+        currentCode,
+        activeChallenge.testCases,
+      );
+      setTestSummary(result);
+    } finally {
+      setIsRunningTests(false);
+    }
+  };
+
+  const handleVerifyWithAI = async () => {
+    setIsVerifyingAI(true);
+    try {
+      const result = await verifyCodeWithAI(
+        settings,
+        activeChallenge.title,
+        activeLanguage,
+        activeChallenge.readOnlyBoilerplate,
+        currentCode,
+        activeChallenge.testCases,
+      );
+      setTestSummary(result);
+    } finally {
+      setIsVerifyingAI(false);
+    }
   };
 
   const handleGiveTestAgainClick = () => {
@@ -780,6 +822,14 @@ export function AICodingSandbox({
                   />
                 </div>
 
+                <TestResultsDrawer
+                  summary={testSummary}
+                  isRunning={isRunningTests}
+                  isVerifyingAI={isVerifyingAI}
+                  onVerifyWithAI={() => void handleVerifyWithAI()}
+                  onClose={() => setTestSummary(null)}
+                />
+
                 {/* Editor Action Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
                   <button
@@ -791,7 +841,18 @@ export function AICodingSandbox({
                     Ask AI Assistant
                   </button>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-slate-500">Auto-saved to browser</span>
+                    <span className="hidden text-[11px] text-slate-500 sm:inline">
+                      Auto-saved to browser
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleRunTests()}
+                      disabled={isRunningTests || isVerifyingAI}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      {isRunningTests ? 'Running…' : 'Run Tests'}
+                    </button>
                     {!isEvaluated && (
                       <button
                         type="button"

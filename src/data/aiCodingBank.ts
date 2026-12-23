@@ -1,4 +1,4 @@
-import type { AICodingChallenge, DebugLanguage } from '../types';
+import type { AICodingChallenge, DebugLanguage, TestCase } from '../types';
 
 export interface AICodingProblemMeta {
   problemKey: string;
@@ -27,11 +27,9 @@ interface ProblemBlueprint {
   exampleExplanation: string[];
   sampleInput: string;
   sampleOutput: string;
+  testCases: TestCase[];
   referenceApproach: string;
-  variants: Record<
-    DebugLanguage,
-    { readOnlyBoilerplate: string; starterCode: string }
-  >;
+  variants: Record<DebugLanguage, { readOnlyBoilerplate: string; starterCode: string }>;
 }
 
 const BLUEPRINTS: readonly ProblemBlueprint[] = [
@@ -56,17 +54,17 @@ const BLUEPRINTS: readonly ProblemBlueprint[] = [
       'Right child exists only in tree 2 with value 5 → keep 5 as right child.',
       'Preorder traversal of merged tree yields: 12 6 5.',
     ],
-    sampleInput: `Tree 1:
-      4
-     /
-    6
-
-Tree 2:
-      6
-       \\
-        5`,
-    sampleOutput: `Merged Tree (Preorder):
-12 6 5`,
+    sampleInput: `2
+4 6
+3
+6 -1 5`,
+    sampleOutput: `12 6 5`,
+    testCases: [
+      { input: '2\n4 6\n3\n6 -1 5', expectedOutput: '12 6 5' },
+      { input: '1\n0\n1\n7', expectedOutput: '0' },
+      { input: '0\n2\n3 9', expectedOutput: '3 9', isHidden: true },
+      { input: '0\n0', expectedOutput: 'EMPTY', isHidden: true },
+    ],
     referenceApproach:
       'Write a safeLCM(a, b) helper returning 0 if a == 0 or b == 0, otherwise (a / gcd(a, b)) * b using 64-bit integers. Recursively merge t1 and t2: if one is null return the other, else create a node with safeLCM(t1.val, t2.val) and recurse on left and right children.',
     variants: {
@@ -84,26 +82,49 @@ TreeNode* mergeTreesLCM(TreeNode* t1, TreeNode* t2);
 
 static TreeNode* newNode(long long x) {
     TreeNode* n = (TreeNode*)malloc(sizeof(TreeNode));
-    n->val = x;
-    n->left = NULL;
-    n->right = NULL;
+    n->val = x; n->left = NULL; n->right = NULL;
     return n;
 }
 
+static TreeNode* buildTree(const long long vals[], int n) {
+    if (n <= 0 || vals[0] == -1) return NULL;
+    TreeNode** q = (TreeNode**)malloc((size_t)n * sizeof(TreeNode*));
+    int head = 0, tail = 0, i = 1;
+    TreeNode* root = newNode(vals[0]);
+    q[tail++] = root;
+    while (head < tail && i < n) {
+        TreeNode* cur = q[head++];
+        if (i < n && vals[i] != -1) { cur->left = newNode(vals[i]); q[tail++] = cur->left; }
+        i++;
+        if (i < n && vals[i] != -1) { cur->right = newNode(vals[i]); q[tail++] = cur->right; }
+        i++;
+    }
+    free(q);
+    return root;
+}
+
+static int firstPrinted = 1;
 static void printPreorder(TreeNode* node) {
     if (!node) return;
-    printf("%lld ", node->val);
+    if (!firstPrinted) printf(" ");
+    printf("%lld", node->val);
+    firstPrinted = 0;
     printPreorder(node->left);
     printPreorder(node->right);
 }
 
 int main(void) {
-    TreeNode* t1 = newNode(4);
-    t1->left = newNode(6);
-    TreeNode* t2 = newNode(6);
-    t2->right = newNode(5);
-    printPreorder(mergeTreesLCM(t1, t2));
+    int n1 = 0, n2 = 0;
+    if (scanf("%d", &n1) != 1) return 0;
+    long long *a1 = n1 > 0 ? (long long*)malloc((size_t)n1 * sizeof(long long)) : NULL;
+    for (int i = 0; i < n1; i++) scanf("%lld", &a1[i]);
+    if (scanf("%d", &n2) != 1) n2 = 0;
+    long long *a2 = n2 > 0 ? (long long*)malloc((size_t)n2 * sizeof(long long)) : NULL;
+    for (int i = 0; i < n2; i++) scanf("%lld", &a2[i]);
+    TreeNode* merged = mergeTreesLCM(buildTree(a1, n1), buildTree(a2, n2));
+    if (!merged) printf("EMPTY"); else printPreorder(merged);
     printf("\\n");
+    free(a1); free(a2);
     return 0;
 }`,
         starterCode: `static long long gcdLL(long long a, long long b) {
@@ -124,6 +145,8 @@ TreeNode* mergeTreesLCM(TreeNode* t1, TreeNode* t2) {
       cpp: {
         readOnlyBoilerplate: `#include <iostream>
 #include <numeric>
+#include <queue>
+#include <vector>
 using namespace std;
 
 struct TreeNode {
@@ -135,19 +158,42 @@ struct TreeNode {
 
 TreeNode* mergeTreesLCM(TreeNode* t1, TreeNode* t2);
 
-void printPreorder(TreeNode* node) {
+static TreeNode* buildTree(const vector<long long>& vals) {
+    if (vals.empty() || vals[0] == -1) return nullptr;
+    TreeNode* root = new TreeNode(vals[0]);
+    queue<TreeNode*> q;
+    q.push(root);
+    size_t i = 1;
+    while (!q.empty() && i < vals.size()) {
+        TreeNode* cur = q.front(); q.pop();
+        if (i < vals.size() && vals[i] != -1) { cur->left = new TreeNode(vals[i]); q.push(cur->left); }
+        i++;
+        if (i < vals.size() && vals[i] != -1) { cur->right = new TreeNode(vals[i]); q.push(cur->right); }
+        i++;
+    }
+    return root;
+}
+
+static void printPreorder(TreeNode* node, bool& first) {
     if (!node) return;
-    cout << node->val << " ";
-    printPreorder(node->left);
-    printPreorder(node->right);
+    if (!first) cout << " ";
+    cout << node->val;
+    first = false;
+    printPreorder(node->left, first);
+    printPreorder(node->right, first);
 }
 
 int main() {
-    TreeNode* t1 = new TreeNode(4);
-    t1->left = new TreeNode(6);
-    TreeNode* t2 = new TreeNode(6);
-    t2->right = new TreeNode(5);
-    printPreorder(mergeTreesLCM(t1, t2));
+    int n1 = 0, n2 = 0;
+    if (!(cin >> n1)) return 0;
+    vector<long long> a1(max(0, n1));
+    for (int i = 0; i < n1; i++) cin >> a1[i];
+    if (!(cin >> n2)) n2 = 0;
+    vector<long long> a2(max(0, n2));
+    for (int i = 0; i < n2; i++) cin >> a2[i];
+    TreeNode* merged = mergeTreesLCM(buildTree(a1), buildTree(a2));
+    if (!merged) cout << "EMPTY";
+    else { bool first = true; printPreorder(merged, first); }
     cout << endl;
     return 0;
 }`,
@@ -162,7 +208,9 @@ TreeNode* mergeTreesLCM(TreeNode* t1, TreeNode* t2) {
 }`,
       },
       java: {
-        readOnlyBoilerplate: `class TreeNode {
+        readOnlyBoilerplate: `import java.util.*;
+
+class TreeNode {
     long val;
     TreeNode left;
     TreeNode right;
@@ -170,20 +218,44 @@ TreeNode* mergeTreesLCM(TreeNode* t1, TreeNode* t2) {
 }
 
 public class Main {
-    static void printPreorder(TreeNode node) {
+    private static TreeNode buildTree(long[] vals) {
+        if (vals.length == 0 || vals[0] == -1) return null;
+        TreeNode root = new TreeNode(vals[0]);
+        Queue<TreeNode> q = new ArrayDeque<>();
+        q.offer(root);
+        int i = 1;
+        while (!q.isEmpty() && i < vals.length) {
+            TreeNode cur = q.poll();
+            if (i < vals.length && vals[i] != -1) { cur.left = new TreeNode(vals[i]); q.offer(cur.left); }
+            i++;
+            if (i < vals.length && vals[i] != -1) { cur.right = new TreeNode(vals[i]); q.offer(cur.right); }
+            i++;
+        }
+        return root;
+    }
+
+    private static void printPreorder(TreeNode node, StringBuilder sb) {
         if (node == null) return;
-        System.out.print(node.val + " ");
-        printPreorder(node.left);
-        printPreorder(node.right);
+        if (sb.length() > 0) sb.append(' ');
+        sb.append(node.val);
+        printPreorder(node.left, sb);
+        printPreorder(node.right, sb);
     }
 
     public static void main(String[] args) {
-        TreeNode t1 = new TreeNode(4);
-        t1.left = new TreeNode(6);
-        TreeNode t2 = new TreeNode(6);
-        t2.right = new TreeNode(5);
-        printPreorder(Solution.mergeTreesLCM(t1, t2));
-        System.out.println();
+        Scanner sc = new Scanner(System.in);
+        if (!sc.hasNextInt()) return;
+        int n1 = sc.nextInt();
+        long[] a1 = new long[Math.max(0, n1)];
+        for (int i = 0; i < n1; i++) a1[i] = sc.nextLong();
+        int n2 = sc.hasNextInt() ? sc.nextInt() : 0;
+        long[] a2 = new long[Math.max(0, n2)];
+        for (int i = 0; i < n2; i++) a2[i] = sc.nextLong();
+        TreeNode merged = Solution.mergeTreesLCM(buildTree(a1), buildTree(a2));
+        if (merged == null) { System.out.println("EMPTY"); return; }
+        StringBuilder sb = new StringBuilder();
+        printPreorder(merged, sb);
+        System.out.println(sb.toString());
     }
 }`,
         starterCode: `public class Solution {
@@ -227,11 +299,17 @@ public class Main {
       'Advance the pointer of whichever list contributed that node.',
       'Final merged order: 1 → 1 → 2 → 3 → 4 → 4 → 5 → 6.',
     ],
-    sampleInput: `k = 3
-List 1: 1 -> 4 -> 5
-List 2: 1 -> 3 -> 4
-List 3: 2 -> 6`,
-    sampleOutput: `1 -> 1 -> 2 -> 3 -> 4 -> 4 -> 5 -> 6`,
+    sampleInput: `3
+3 1 4 5
+3 1 3 4
+2 2 6`,
+    sampleOutput: `1 1 2 3 4 4 5 6`,
+    testCases: [
+      { input: '3\n3 1 4 5\n3 1 3 4\n2 2 6', expectedOutput: '1 1 2 3 4 4 5 6' },
+      { input: '2\n2 -5 2\n2 -1 0', expectedOutput: '-5 -1 0 2' },
+      { input: '0', expectedOutput: 'EMPTY', isHidden: true },
+      { input: '2\n0\n0', expectedOutput: 'EMPTY', isHidden: true },
+    ],
     referenceApproach:
       'Use a min-heap (or pairwise divide-and-conquer merging). Seed all non-null list heads into the min-heap, pop the smallest node onto a dummy-headed list, push its next node if non-null, and repeat until empty. Complexity: O(N log k) time, O(k) space.',
     variants: {
@@ -248,20 +326,34 @@ ListNode* mergeKLists(ListNode* lists[], int k);
 
 static ListNode* newNode(int v) {
     ListNode* n = (ListNode*)malloc(sizeof(ListNode));
-    n->val = v;
-    n->next = NULL;
+    n->val = v; n->next = NULL;
     return n;
 }
 
 int main(void) {
-    ListNode* a = newNode(1); a->next = newNode(4); a->next->next = newNode(5);
-    ListNode* b = newNode(1); b->next = newNode(3); b->next->next = newNode(4);
-    ListNode* c = newNode(2); c->next = newNode(6);
-    ListNode* lists[] = {a, b, c};
-    for (ListNode* cur = mergeKLists(lists, 3); cur; cur = cur->next) {
-        printf("%d ", cur->val);
+    int k = 0;
+    if (scanf("%d", &k) != 1) return 0;
+    ListNode** lists = k > 0 ? (ListNode**)calloc((size_t)k, sizeof(ListNode*)) : NULL;
+    for (int i = 0; i < k; i++) {
+        int len = 0; scanf("%d", &len);
+        ListNode dummy = {0, NULL}, *tail = &dummy;
+        for (int j = 0; j < len; j++) {
+            int x; scanf("%d", &x);
+            tail->next = newNode(x); tail = tail->next;
+        }
+        lists[i] = dummy.next;
+    }
+    ListNode* cur = mergeKLists(lists, k);
+    if (!cur) printf("EMPTY");
+    int first = 1;
+    while (cur) {
+        if (!first) printf(" ");
+        printf("%d", cur->val);
+        first = 0;
+        cur = cur->next;
     }
     printf("\\n");
+    free(lists);
     return 0;
 }`,
         starterCode: `static ListNode* mergeTwo(ListNode* a, ListNode* b) {
@@ -289,11 +381,27 @@ struct ListNode {
 ListNode* mergeKLists(vector<ListNode*>& lists);
 
 int main() {
-    ListNode* a = new ListNode(1); a->next = new ListNode(4); a->next->next = new ListNode(5);
-    ListNode* b = new ListNode(1); b->next = new ListNode(3); b->next->next = new ListNode(4);
-    ListNode* c = new ListNode(2); c->next = new ListNode(6);
-    vector<ListNode*> lists = {a, b, c};
-    for (ListNode* cur = mergeKLists(lists); cur; cur = cur->next) cout << cur->val << " ";
+    int k = 0;
+    if (!(cin >> k)) return 0;
+    vector<ListNode*> lists(max(0, k), nullptr);
+    for (int i = 0; i < k; i++) {
+        int len = 0; cin >> len;
+        ListNode dummy(0), *tail = &dummy;
+        for (int j = 0; j < len; j++) {
+            int x; cin >> x;
+            tail->next = new ListNode(x); tail = tail->next;
+        }
+        lists[i] = dummy.next;
+    }
+    ListNode* cur = mergeKLists(lists);
+    if (!cur) cout << "EMPTY";
+    bool first = true;
+    while (cur) {
+        if (!first) cout << " ";
+        cout << cur->val;
+        first = false;
+        cur = cur->next;
+    }
     cout << endl;
     return 0;
 }`,
@@ -313,12 +421,28 @@ class ListNode {
 
 public class Main {
     public static void main(String[] args) {
-        ListNode a = new ListNode(1); a.next = new ListNode(4); a.next.next = new ListNode(5);
-        ListNode b = new ListNode(1); b.next = new ListNode(3); b.next.next = new ListNode(4);
-        ListNode c = new ListNode(2); c.next = new ListNode(6);
-        ListNode cur = Solution.mergeKLists(new ListNode[]{a, b, c});
-        while (cur != null) { System.out.print(cur.val + " "); cur = cur.next; }
-        System.out.println();
+        Scanner sc = new Scanner(System.in);
+        if (!sc.hasNextInt()) return;
+        int k = sc.nextInt();
+        ListNode[] lists = new ListNode[Math.max(0, k)];
+        for (int i = 0; i < k; i++) {
+            int len = sc.nextInt();
+            ListNode dummy = new ListNode(0), tail = dummy;
+            for (int j = 0; j < len; j++) {
+                tail.next = new ListNode(sc.nextInt());
+                tail = tail.next;
+            }
+            lists[i] = dummy.next;
+        }
+        ListNode cur = Solution.mergeKLists(lists);
+        if (cur == null) { System.out.println("EMPTY"); return; }
+        StringBuilder sb = new StringBuilder();
+        while (cur != null) {
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(cur.val);
+            cur = cur.next;
+        }
+        System.out.println(sb.toString());
     }
 }`,
         starterCode: `import java.util.*;
@@ -349,13 +473,19 @@ public class Solution {
       'Target time and space complexity: O(V + E).',
     ],
     exampleExplanation: [
-      'Case 1: 0 → 1 → 2 has no cycle, so all 3 courses finish → true.',
-      'Case 2: 0 → 1 and 1 → 0 form a cycle, so neither can start → false.',
+      '0 → 1 → 2 has no cycle, so all 3 courses finish → true.',
+      'If 0 → 1 and 1 → 0 both exist, neither can start → false.',
     ],
-    sampleInput: `Case 1: numCourses = 3, prerequisites = [[1, 0], [2, 1]]
-Case 2: numCourses = 2, prerequisites = [[1, 0], [0, 1]]`,
-    sampleOutput: `true
-false`,
+    sampleInput: `3 2
+1 0
+2 1`,
+    sampleOutput: `true`,
+    testCases: [
+      { input: '3 2\n1 0\n2 1', expectedOutput: 'true' },
+      { input: '2 2\n1 0\n0 1', expectedOutput: 'false' },
+      { input: '4 4\n1 0\n2 0\n3 1\n3 2', expectedOutput: 'true', isHidden: true },
+      { input: '2 1\n0 0', expectedOutput: 'false', isHidden: true },
+    ],
     referenceApproach:
       'Use Kahn’s BFS topological sort: build edges prereq -> course, track indegree counts, enqueue zero-indegree nodes, peel them off while decrementing neighbor indegrees, and compare completed count against numCourses.',
     variants: {
@@ -367,10 +497,12 @@ false`,
 bool canFinish(int numCourses, const int prerequisites[][2], int prereqCount);
 
 int main(void) {
-    int p1[][2] = {{1, 0}, {2, 1}};
-    int p2[][2] = {{1, 0}, {0, 1}};
-    printf("%s\\n", canFinish(3, p1, 2) ? "true" : "false");
-    printf("%s\\n", canFinish(2, p2, 2) ? "true" : "false");
+    int n = 0, e = 0;
+    if (scanf("%d %d", &n, &e) != 2) return 0;
+    int (*prereq)[2] = e > 0 ? malloc((size_t)e * sizeof(*prereq)) : NULL;
+    for (int i = 0; i < e; i++) scanf("%d %d", &prereq[i][0], &prereq[i][1]);
+    printf("%s\\n", canFinish(n, prereq, e) ? "true" : "false");
+    free(prereq);
     return 0;
 }`,
         starterCode: `bool canFinish(int numCourses, const int prerequisites[][2], int prereqCount) {
@@ -387,10 +519,11 @@ using namespace std;
 bool canFinish(int numCourses, const vector<vector<int>>& prerequisites);
 
 int main() {
-    vector<vector<int>> p1 = {{1, 0}, {2, 1}};
-    vector<vector<int>> p2 = {{1, 0}, {0, 1}};
-    cout << (canFinish(3, p1) ? "true" : "false") << endl;
-    cout << (canFinish(2, p2) ? "true" : "false") << endl;
+    int n = 0, e = 0;
+    if (!(cin >> n >> e)) return 0;
+    vector<vector<int>> prereq(e, vector<int>(2));
+    for (int i = 0; i < e; i++) cin >> prereq[i][0] >> prereq[i][1];
+    cout << (canFinish(n, prereq) ? "true" : "false") << endl;
     return 0;
 }`,
         starterCode: `bool canFinish(int numCourses, const vector<vector<int>>& prerequisites) {
@@ -403,8 +536,15 @@ int main() {
 
 public class Main {
     public static void main(String[] args) {
-        System.out.println(Solution.canFinish(3, new int[][]{{1, 0}, {2, 1}}));
-        System.out.println(Solution.canFinish(2, new int[][]{{1, 0}, {0, 1}}));
+        Scanner sc = new Scanner(System.in);
+        if (!sc.hasNextInt()) return;
+        int n = sc.nextInt(), e = sc.nextInt();
+        int[][] prereq = new int[e][2];
+        for (int i = 0; i < e; i++) {
+            prereq[i][0] = sc.nextInt();
+            prereq[i][1] = sc.nextInt();
+        }
+        System.out.println(Solution.canFinish(n, prereq));
     }
 }`,
         starterCode: `import java.util.*;
@@ -440,11 +580,17 @@ public class Solution {
       'Path along bottom edge sums to 1 + 1 + 4 + 2 + 1 = 9, which is higher than 7.',
       'Minimum valid path sum is 7.',
     ],
-    sampleInput: `3 x 3 Grid:
- 1   3   1
- 1  -1   1
- 4   2   1`,
+    sampleInput: `3 3
+1 3 1
+1 -1 1
+4 2 1`,
     sampleOutput: `7`,
+    testCases: [
+      { input: '3 3\n1 3 1\n1 -1 1\n4 2 1', expectedOutput: '7' },
+      { input: '2 2\n-1 2\n3 4', expectedOutput: '-1' },
+      { input: '2 2\n1 -1\n-1 4', expectedOutput: '-1', isHidden: true },
+      { input: '1 3\n2 3 4', expectedOutput: '9', isHidden: true },
+    ],
     referenceApproach:
       'Maintain a 1D rolling dp array of length n initialized to INF. Guard blocked start/end. For each cell, set dp[c] = INF if blocked, else min(up, left) + grid[r][c]. Return -1 if dp[n - 1] stays unreachable.',
     variants: {
@@ -455,12 +601,12 @@ public class Solution {
 long long minPathSumWithObstacles(int m, int n, const int *grid);
 
 int main(void) {
-    int grid[3][3] = {
-        {1, 3, 1},
-        {1, -1, 1},
-        {4, 2, 1}
-    };
-    printf("%lld\\n", minPathSumWithObstacles(3, 3, &grid[0][0]));
+    int m = 0, n = 0;
+    if (scanf("%d %d", &m, &n) != 2) return 0;
+    int *grid = (int*)malloc((size_t)(m * n > 0 ? m * n : 1) * sizeof(int));
+    for (int i = 0; i < m * n; i++) scanf("%d", &grid[i]);
+    printf("%lld\\n", minPathSumWithObstacles(m, n, grid));
+    free(grid);
     return 0;
 }`,
         starterCode: `long long minPathSumWithObstacles(int m, int n, const int *grid) {
@@ -477,11 +623,10 @@ using namespace std;
 long long minPathSumWithObstacles(const vector<vector<int>>& grid);
 
 int main() {
-    vector<vector<int>> grid = {
-        {1, 3, 1},
-        {1, -1, 1},
-        {4, 2, 1}
-    };
+    int m = 0, n = 0;
+    if (!(cin >> m >> n)) return 0;
+    vector<vector<int>> grid(m, vector<int>(n));
+    for (int r = 0; r < m; r++) for (int c = 0; c < n; c++) cin >> grid[r][c];
     cout << minPathSumWithObstacles(grid) << endl;
     return 0;
 }`,
@@ -491,13 +636,15 @@ int main() {
 }`,
       },
       java: {
-        readOnlyBoilerplate: `public class Main {
+        readOnlyBoilerplate: `import java.util.*;
+
+public class Main {
     public static void main(String[] args) {
-        int[][] grid = {
-            {1, 3, 1},
-            {1, -1, 1},
-            {4, 2, 1}
-        };
+        Scanner sc = new Scanner(System.in);
+        if (!sc.hasNextInt()) return;
+        int m = sc.nextInt(), n = sc.nextInt();
+        int[][] grid = new int[m][n];
+        for (int r = 0; r < m; r++) for (int c = 0; c < n; c++) grid[r][c] = sc.nextInt();
         System.out.println(Solution.minPathSumWithObstacles(grid));
     }
 }`,
@@ -531,20 +678,31 @@ int main() {
       'Adding the next element 2 yields sum 7 > 5, so shrink from left.',
       'Maximum valid length found is 4.',
     ],
-    sampleInput: `nums = [3, 1, 2, 1, 1, 2]
-k = 5`,
+    sampleInput: `6 5
+3 1 2 1 1 2`,
     sampleOutput: `4`,
+    testCases: [
+      { input: '6 5\n3 1 2 1 1 2', expectedOutput: '4' },
+      { input: '3 0\n0 0 5', expectedOutput: '2' },
+      { input: '2 4\n10 20', expectedOutput: '0', isHidden: true },
+      { input: '0 10', expectedOutput: '0', isHidden: true },
+    ],
     referenceApproach:
       'Use a variable sliding window with a 64-bit running sum. Expand right each step, shrink left while sum > k, and track max window length.',
     variants: {
       c: {
         readOnlyBoilerplate: `#include <stdio.h>
+#include <stdlib.h>
 
 int longestSubarrayAtMostK(const int nums[], int n, long long k);
 
 int main(void) {
-    int nums[] = {3, 1, 2, 1, 1, 2};
-    printf("%d\\n", longestSubarrayAtMostK(nums, 6, 5));
+    int n = 0; long long k = 0;
+    if (scanf("%d %lld", &n, &k) != 2) return 0;
+    int *nums = n > 0 ? (int*)malloc((size_t)n * sizeof(int)) : NULL;
+    for (int i = 0; i < n; i++) scanf("%d", &nums[i]);
+    printf("%d\\n", longestSubarrayAtMostK(nums, n, k));
+    free(nums);
     return 0;
 }`,
         starterCode: `int longestSubarrayAtMostK(const int nums[], int n, long long k) {
@@ -561,7 +719,11 @@ using namespace std;
 int longestSubarrayAtMostK(const vector<int>& nums, long long k);
 
 int main() {
-    cout << longestSubarrayAtMostK({3, 1, 2, 1, 1, 2}, 5) << endl;
+    int n = 0; long long k = 0;
+    if (!(cin >> n >> k)) return 0;
+    vector<int> nums(max(0, n));
+    for (int i = 0; i < n; i++) cin >> nums[i];
+    cout << longestSubarrayAtMostK(nums, k) << endl;
     return 0;
 }`,
         starterCode: `int longestSubarrayAtMostK(const vector<int>& nums, long long k) {
@@ -570,10 +732,17 @@ int main() {
 }`,
       },
       java: {
-        readOnlyBoilerplate: `public class Main {
+        readOnlyBoilerplate: `import java.util.*;
+
+public class Main {
     public static void main(String[] args) {
-        int[] nums = {3, 1, 2, 1, 1, 2};
-        System.out.println(Solution.longestSubarrayAtMostK(nums, 5L));
+        Scanner sc = new Scanner(System.in);
+        if (!sc.hasNextInt()) return;
+        int n = sc.nextInt();
+        long k = sc.nextLong();
+        int[] nums = new int[Math.max(0, n)];
+        for (int i = 0; i < n; i++) nums[i] = sc.nextInt();
+        System.out.println(Solution.longestSubarrayAtMostK(nums, k));
     }
 }`,
         starterCode: `public class Solution {
@@ -601,12 +770,18 @@ int main() {
       'Target linear O(n) time without quadratic string concatenation.',
     ],
     exampleExplanation: [
-      'Run "aaa" → a3, run "bb" → b2, run "ccc" → c3, run "c" → c1 (total "a3b2c4").',
+      'Run "aaa" → a3, run "bb" → b2, run "cccc" → c4 (total "a3b2c4").',
       'Original length of "aaabbcccc" is 9; compressed "a3b2c4" has length 6.',
       'Since 6 < 9, return "a3b2c4".',
     ],
     sampleInput: `aaabbcccc`,
     sampleOutput: `a3b2c4`,
+    testCases: [
+      { input: 'aaabbcccc', expectedOutput: 'a3b2c4' },
+      { input: 'aabb', expectedOutput: 'aabb' },
+      { input: 'aaaaaaaaaa', expectedOutput: 'a10', isHidden: true },
+      { input: 'aaAAaa', expectedOutput: 'aaAAaa', isHidden: true },
+    ],
     referenceApproach:
       'Scan consecutive identical character runs once using a mutable string buffer (StringBuilder / std::string). Append char + decimal count, then return compressed only if strictly shorter than s.',
     variants: {
@@ -618,7 +793,12 @@ int main() {
 char* compressString(const char *s);
 
 int main(void) {
-    char *res = compressString("aaabbcccc");
+    char s[4096] = "";
+    if (fgets(s, sizeof(s), stdin)) {
+        size_t len = strlen(s);
+        while (len > 0 && (s[len - 1] == '\\n' || s[len - 1] == '\\r')) s[--len] = '\\0';
+    }
+    char *res = compressString(s);
     printf("%s\\n", res ? res : "");
     free(res);
     return 0;
@@ -636,7 +816,9 @@ using namespace std;
 string compressString(const string& s);
 
 int main() {
-    cout << compressString("aaabbcccc") << endl;
+    string s;
+    getline(cin, s);
+    cout << compressString(s) << endl;
     return 0;
 }`,
         starterCode: `string compressString(const string& s) {
@@ -645,9 +827,13 @@ int main() {
 }`,
       },
       java: {
-        readOnlyBoilerplate: `public class Main {
+        readOnlyBoilerplate: `import java.util.*;
+
+public class Main {
     public static void main(String[] args) {
-        System.out.println(Solution.compressString("aaabbcccc"));
+        Scanner sc = new Scanner(System.in);
+        String s = sc.hasNextLine() ? sc.nextLine() : "";
+        System.out.println(Solution.compressString(s));
     }
 }`,
         starterCode: `public class Solution {
@@ -681,9 +867,15 @@ int main() {
       'Value 5 appears twice at distinct indices, so (5, 5) counts once.',
       'Total unique pairs = 2.',
     ],
-    sampleInput: `nums = [1, 5, 7, 1, 5, 9]
-target = 10`,
+    sampleInput: `6 10
+1 5 7 1 5 9`,
     sampleOutput: `2`,
+    testCases: [
+      { input: '6 10\n1 5 7 1 5 9', expectedOutput: '2' },
+      { input: '3 10\n3 5 7', expectedOutput: '1' },
+      { input: '4 10\n5 5 5 5', expectedOutput: '1', isHidden: true },
+      { input: '5 0\n-2 0 2 -2 2', expectedOutput: '1', isHidden: true },
+    ],
     referenceApproach:
       'Build a frequency map with 64-bit keys. For each unique value x, compute complement = target - x. Count when (complement > x and complement exists) or (complement == x and freq[x] >= 2).',
     variants: {
@@ -694,8 +886,12 @@ target = 10`,
 int countUniquePairs(const int nums[], int n, long long target);
 
 int main(void) {
-    int nums[] = {1, 5, 7, 1, 5, 9};
-    printf("%d\\n", countUniquePairs(nums, 6, 10));
+    int n = 0; long long target = 0;
+    if (scanf("%d %lld", &n, &target) != 2) return 0;
+    int *nums = n > 0 ? (int*)malloc((size_t)n * sizeof(int)) : NULL;
+    for (int i = 0; i < n; i++) scanf("%d", &nums[i]);
+    printf("%d\\n", countUniquePairs(nums, n, target));
+    free(nums);
     return 0;
 }`,
         starterCode: `int countUniquePairs(const int nums[], int n, long long target) {
@@ -712,7 +908,11 @@ using namespace std;
 int countUniquePairs(const vector<int>& nums, long long target);
 
 int main() {
-    cout << countUniquePairs({1, 5, 7, 1, 5, 9}, 10) << endl;
+    int n = 0; long long target = 0;
+    if (!(cin >> n >> target)) return 0;
+    vector<int> nums(max(0, n));
+    for (int i = 0; i < n; i++) cin >> nums[i];
+    cout << countUniquePairs(nums, target) << endl;
     return 0;
 }`,
         starterCode: `int countUniquePairs(const vector<int>& nums, long long target) {
@@ -725,8 +925,13 @@ int main() {
 
 public class Main {
     public static void main(String[] args) {
-        int[] nums = {1, 5, 7, 1, 5, 9};
-        System.out.println(Solution.countUniquePairs(nums, 10L));
+        Scanner sc = new Scanner(System.in);
+        if (!sc.hasNextInt()) return;
+        int n = sc.nextInt();
+        long target = sc.nextLong();
+        int[] nums = new int[Math.max(0, n)];
+        for (int i = 0; i < n; i++) nums[i] = sc.nextInt();
+        System.out.println(Solution.countUniquePairs(nums, target));
     }
 }`,
         starterCode: `import java.util.*;
@@ -764,6 +969,7 @@ export const aiCodingBank: AICodingChallenge[] = BLUEPRINTS.flatMap((bp) =>
     instructions: [...STANDARD_INSTRUCTIONS],
     readOnlyBoilerplate: bp.variants[language].readOnlyBoilerplate,
     starterCode: bp.variants[language].starterCode,
+    testCases: bp.testCases,
     referenceApproach: bp.referenceApproach,
   })),
 );

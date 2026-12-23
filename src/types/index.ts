@@ -33,6 +33,12 @@ export interface DebugBugInfo {
   description: string;
 }
 
+export interface TestCase {
+  input: string;
+  expectedOutput: string;
+  isHidden?: boolean;
+}
+
 export interface DebugCodeVariant {
   readOnlyBoilerplate: string;
   buggyCode: string;
@@ -53,6 +59,7 @@ export interface DebugChallenge {
   fixedCode: string;
   bugs: DebugBugInfo[];
   variants?: Partial<Record<DebugLanguage, DebugCodeVariant>>;
+  testCases: TestCase[];
   hint: string;
 }
 
@@ -69,6 +76,7 @@ export interface AICodingChallenge {
   instructions: string[];
   readOnlyBoilerplate: string;
   starterCode: string;
+  testCases: TestCase[];
   referenceApproach: string;
 }
 

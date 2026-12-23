@@ -1,10 +1,6 @@
 import type { DebugChallenge } from '../types';
 
 export const debugBank: DebugChallenge[] = [
-  // ═══════════════════════════════════════════════════════════════════════════
-  // ADVANCED DSA CHALLENGES (6 Medium / Hard — full C, C++, and Java variants)
-  // ═══════════════════════════════════════════════════════════════════════════
-
   // 1. Unbounded Knapsack (DP)
   {
     id: 'dbg-adv-unbounded-knapsack',
@@ -13,18 +9,27 @@ export const debugBank: DebugChallenge[] = [
     difficulty: 'Medium',
     problemStatement:
       'Given capacity `W`, item count `n`, values `val[]`, and positive weights `wt[]`, return the maximum value obtainable when each item can be picked **any number of times**. If inputs are invalid (`val`/`wt` null, `n <= 0`, or `W < 0`), return `-1`. If `W == 0`, return `0`.',
-    sampleInput: 'W = 8, n = 4, val = [10, 40, 50, 70], wt = [1, 3, 4, 5]',
+    sampleInput: '8 4\n10 40 50 70\n1 3 4 5',
     sampleOutput: '110',
-    readOnlyBoilerplate: `#include <iostream>
+    testCases: [
+      { input: '8 4\n10 40 50 70\n1 3 4 5', expectedOutput: '110' },
+      { input: '0 3\n10 20 30\n1 2 3', expectedOutput: '0' },
+      { input: '10 3\n10 30 20\n2 5 4', expectedOutput: '60', isHidden: true },
+      { input: '-5 2\n10 20\n1 2', expectedOutput: '-1', isHidden: true },
+    ],
+    readOnlyBoilerplate: `#include <algorithm>
+#include <iostream>
 #include <vector>
 using namespace std;
 
 int unboundedKnapsack(int W, const vector<int>& val, const vector<int>& wt);
 
 int main() {
-    int W = 8;
-    vector<int> val = {10, 40, 50, 70};
-    vector<int> wt = {1, 3, 4, 5};
+    int W = 0, n = 0;
+    if (!(cin >> W >> n)) return 0;
+    vector<int> val(max(0, n)), wt(max(0, n));
+    for (int i = 0; i < n; i++) cin >> val[i];
+    for (int i = 0; i < n; i++) cin >> wt[i];
     cout << unboundedKnapsack(W, val, wt) << endl;
     return 0;
 }`,
@@ -56,21 +61,9 @@ int main() {
     return dp[W];
 }`,
     bugs: [
-      {
-        line: 2,
-        type: 'runtime',
-        description: 'Missing guard for negative `W`, empty input, or mismatched array sizes returning `-1`.',
-      },
-      {
-        line: 3,
-        type: 'logic',
-        description: '`dp` is initialized to `1` instead of `0`, inflating every state and base case `dp[0]` by 1.',
-      },
-      {
-        line: 4,
-        type: 'logic',
-        description: 'Off-by-one loop `w < W` never computes `dp[W]`. Change to `w <= W`.',
-      },
+      { line: 2, type: 'runtime', description: 'Missing guard for negative `W`, empty input, or mismatched array sizes returning `-1`.' },
+      { line: 3, type: 'logic', description: '`dp` is initialized to `1` instead of `0`, inflating every state and base case `dp[0]` by 1.' },
+      { line: 4, type: 'logic', description: 'Off-by-one loop `w < W` never computes `dp[W]`. Change to `w <= W`.' },
     ],
     variants: {
       c: {
@@ -80,9 +73,15 @@ int main() {
 int unboundedKnapsack(int W, int n, const int val[], const int wt[]);
 
 int main(void) {
-    int val[] = {10, 40, 50, 70};
-    int wt[] = {1, 3, 4, 5};
-    printf("%d\\n", unboundedKnapsack(8, 4, val, wt));
+    int W = 0, n = 0;
+    if (scanf("%d %d", &W, &n) != 2) return 0;
+    int *val = n > 0 ? (int *)malloc((size_t)n * sizeof(int)) : NULL;
+    int *wt = n > 0 ? (int *)malloc((size_t)n * sizeof(int)) : NULL;
+    for (int i = 0; i < n; i++) scanf("%d", &val[i]);
+    for (int i = 0; i < n; i++) scanf("%d", &wt[i]);
+    printf("%d\\n", unboundedKnapsack(W, n, val, wt));
+    free(val);
+    free(wt);
     return 0;
 }`,
         buggyCode: `int unboundedKnapsack(int W, int n, const int val[], const int wt[]) {
@@ -116,34 +115,25 @@ int main(void) {
     return ans;
 }`,
         bugs: [
-          {
-            line: 2,
-            type: 'runtime',
-            description: 'Missing `W < 0 || n <= 0 || !val || !wt` guard returning `-1` before allocating `dp`.',
-          },
-          {
-            line: 4,
-            type: 'logic',
-            description: '`dp` is filled with `1` instead of `0`. Zero-initialize with `calloc`.',
-          },
-          {
-            line: 5,
-            type: 'logic',
-            description: 'Loop condition `w < W` leaves `dp[W]` uncomputed. Use `w <= W`.',
-          },
+          { line: 2, type: 'runtime', description: 'Missing `W < 0 || n <= 0 || !val || !wt` guard returning `-1` before allocating `dp`.' },
+          { line: 4, type: 'logic', description: '`dp` is filled with `1` instead of `0`. Zero-initialize with `calloc`.' },
+          { line: 5, type: 'logic', description: 'Loop condition `w < W` leaves `dp[W]` uncomputed. Use `w <= W`.' },
         ],
       },
       cpp: {
-        readOnlyBoilerplate: `#include <iostream>
+        readOnlyBoilerplate: `#include <algorithm>
+#include <iostream>
 #include <vector>
 using namespace std;
 
 int unboundedKnapsack(int W, const vector<int>& val, const vector<int>& wt);
 
 int main() {
-    int W = 8;
-    vector<int> val = {10, 40, 50, 70};
-    vector<int> wt = {1, 3, 4, 5};
+    int W = 0, n = 0;
+    if (!(cin >> W >> n)) return 0;
+    vector<int> val(max(0, n)), wt(max(0, n));
+    for (int i = 0; i < n; i++) cin >> val[i];
+    for (int i = 0; i < n; i++) cin >> wt[i];
     cout << unboundedKnapsack(W, val, wt) << endl;
     return 0;
 }`,
@@ -175,29 +165,25 @@ int main() {
     return dp[W];
 }`,
         bugs: [
-          {
-            line: 2,
-            type: 'runtime',
-            description: 'Missing guard for negative `W`, empty input, or mismatched array sizes returning `-1`.',
-          },
-          {
-            line: 3,
-            type: 'logic',
-            description: '`dp` is initialized to `1` instead of `0`, inflating every state and base case `dp[0]` by 1.',
-          },
-          {
-            line: 4,
-            type: 'logic',
-            description: 'Off-by-one loop `w < W` never computes `dp[W]`. Change to `w <= W`.',
-          },
+          { line: 2, type: 'runtime', description: 'Missing guard for negative `W`, empty input, or mismatched array sizes returning `-1`.' },
+          { line: 3, type: 'logic', description: '`dp` is initialized to `1` instead of `0`, inflating every state and base case `dp[0]` by 1.' },
+          { line: 4, type: 'logic', description: 'Off-by-one loop `w < W` never computes `dp[W]`. Change to `w <= W`.' },
         ],
       },
       java: {
-        readOnlyBoilerplate: `public class Main {
+        readOnlyBoilerplate: `import java.util.*;
+
+public class Main {
     public static void main(String[] args) {
-        int[] val = {10, 40, 50, 70};
-        int[] wt = {1, 3, 4, 5};
-        System.out.println(Solution.unboundedKnapsack(8, val, wt));
+        Scanner sc = new Scanner(System.in);
+        if (!sc.hasNextInt()) return;
+        int W = sc.nextInt();
+        int n = sc.nextInt();
+        int[] val = new int[Math.max(0, n)];
+        int[] wt = new int[Math.max(0, n)];
+        for (int i = 0; i < n; i++) val[i] = sc.nextInt();
+        for (int i = 0; i < n; i++) wt[i] = sc.nextInt();
+        System.out.println(Solution.unboundedKnapsack(W, val, wt));
     }
 }`,
         buggyCode: `public class Solution {
@@ -231,25 +217,13 @@ int main() {
     }
 }`,
         bugs: [
-          {
-            line: 3,
-            type: 'runtime',
-            description: 'Missing null/empty/negative-capacity guard returning `-1`.',
-          },
-          {
-            line: 4,
-            type: 'logic',
-            description: 'Filling `dp` with `1` breaks the `dp[0] = 0` base case. Java already zero-initializes `new int[W + 1]`.',
-          },
-          {
-            line: 5,
-            type: 'logic',
-            description: 'Off-by-one `w < W` skips computing `dp[W]`. Change to `w <= W`.',
-          },
+          { line: 3, type: 'runtime', description: 'Missing null/empty/negative-capacity guard returning `-1`.' },
+          { line: 4, type: 'logic', description: 'Filling `dp` with `1` breaks the `dp[0] = 0` base case. Java already zero-initializes `new int[W + 1]`.' },
+          { line: 5, type: 'logic', description: 'Off-by-one `w < W` skips computing `dp[W]`. Change to `w <= W`.' },
         ],
       },
     },
-    hint: 'Check what `dp[0]` should hold, whether `dp[W]` is ever written inside the outer loop, and what happens for `null`/empty inputs.',
+    hint: 'Check what `dp[0]` should hold, whether `dp[W]` is ever written inside the outer loop, and what happens for `null`/empty/negative inputs.',
   },
 
   // 2. 2D Dynamic Programming (LCS)
@@ -260,8 +234,14 @@ int main() {
     difficulty: 'Medium',
     problemStatement:
       'Given two strings `a` and `b`, return the length of their **Longest Common Subsequence (LCS)**. A subsequence preserves relative order without requiring characters to be contiguous. Return `0` if either string is empty.',
-    sampleInput: 'a = "abcde", b = "ace"',
+    sampleInput: 'abcde\nace',
     sampleOutput: '3',
+    testCases: [
+      { input: 'abcde\nace', expectedOutput: '3' },
+      { input: 'abc\nabc', expectedOutput: '3' },
+      { input: 'abc\ndef', expectedOutput: '0', isHidden: true },
+      { input: 'aggtab\ngxtxayb', expectedOutput: '4', isHidden: true },
+    ],
     readOnlyBoilerplate: `#include <algorithm>
 #include <iostream>
 #include <string>
@@ -271,7 +251,10 @@ using namespace std;
 int lcsLength(const string& a, const string& b);
 
 int main() {
-    cout << lcsLength("abcde", "ace") << endl;
+    string a, b;
+    getline(cin, a);
+    getline(cin, b);
+    cout << lcsLength(a, b) << endl;
     return 0;
 }`,
     buggyCode: `int lcsLength(const string& a, const string& b) {
@@ -306,21 +289,9 @@ int main() {
     return dp[m][n];
 }`,
     bugs: [
-      {
-        line: 4,
-        type: 'logic',
-        description: 'Base-case row/column must be `0`, not `1` (LCS with an empty prefix is always 0).',
-      },
-      {
-        line: 7,
-        type: 'runtime',
-        description: 'Swapped indices `a[j - 1] == b[i - 1]` compare the wrong characters and read out of bounds when `m != n`. Use `a[i - 1] == b[j - 1]`.',
-      },
-      {
-        line: 14,
-        type: 'logic',
-        description: 'Returning `dp[m - 1][n - 1]` ignores the last character of both strings. Return `dp[m][n]`.',
-      },
+      { line: 4, type: 'logic', description: 'Base-case row/column must be `0`, not `1` (LCS with an empty prefix is always 0).' },
+      { line: 7, type: 'runtime', description: 'Swapped indices `a[j - 1] == b[i - 1]` compare the wrong characters and read out of bounds when `m != n`. Use `a[i - 1] == b[j - 1]`.' },
+      { line: 14, type: 'logic', description: 'Returning `dp[m - 1][n - 1]` ignores the last character of both strings. Return `dp[m][n]`.' },
     ],
     variants: {
       c: {
@@ -330,8 +301,16 @@ int main() {
 
 int lcsLength(const char *a, const char *b);
 
+static void stripNewline(char *s) {
+    size_t len = strlen(s);
+    while (len > 0 && (s[len - 1] == '\\n' || s[len - 1] == '\\r')) s[--len] = '\\0';
+}
+
 int main(void) {
-    printf("%d\\n", lcsLength("abcde", "ace"));
+    char a[1024] = "", b[1024] = "";
+    if (fgets(a, sizeof(a), stdin)) stripNewline(a);
+    if (fgets(b, sizeof(b), stdin)) stripNewline(b);
+    printf("%d\\n", lcsLength(a, b));
     return 0;
 }`,
         buggyCode: `int lcsLength(const char *a, const char *b) {
@@ -379,21 +358,9 @@ int main(void) {
     return ans;
 }`,
         bugs: [
-          {
-            line: 6,
-            type: 'logic',
-            description: 'Base cases are initialized to `1` instead of `0`. Zero-initialize with `calloc`.',
-          },
-          {
-            line: 10,
-            type: 'runtime',
-            description: 'Swapped indices `a[j - 1]` and `b[i - 1]` go out of bounds when `m != n`. Use `a[i - 1] == b[j - 1]`.',
-          },
-          {
-            line: 19,
-            type: 'logic',
-            description: 'Returns `dp[(m - 1) * cols + (n - 1)]` instead of `dp[m * cols + n]`.',
-          },
+          { line: 6, type: 'logic', description: 'Base cases are initialized to `1` instead of `0`. Zero-initialize with `calloc`.' },
+          { line: 10, type: 'runtime', description: 'Swapped indices `a[j - 1]` and `b[i - 1]` go out of bounds when `m != n`. Use `a[i - 1] == b[j - 1]`.' },
+          { line: 19, type: 'logic', description: 'Returns `dp[(m - 1) * cols + (n - 1)]` instead of `dp[m * cols + n]`.' },
         ],
       },
       cpp: {
@@ -406,7 +373,10 @@ using namespace std;
 int lcsLength(const string& a, const string& b);
 
 int main() {
-    cout << lcsLength("abcde", "ace") << endl;
+    string a, b;
+    getline(cin, a);
+    getline(cin, b);
+    cout << lcsLength(a, b) << endl;
     return 0;
 }`,
         buggyCode: `int lcsLength(const string& a, const string& b) {
@@ -441,27 +411,20 @@ int main() {
     return dp[m][n];
 }`,
         bugs: [
-          {
-            line: 4,
-            type: 'logic',
-            description: 'Base-case row/column must be `0`, not `1` (LCS with an empty prefix is always 0).',
-          },
-          {
-            line: 7,
-            type: 'runtime',
-            description: 'Swapped indices `a[j - 1] == b[i - 1]` compare the wrong characters and read out of bounds when `m != n`. Use `a[i - 1] == b[j - 1]`.',
-          },
-          {
-            line: 14,
-            type: 'logic',
-            description: 'Returning `dp[m - 1][n - 1]` ignores the last character of both strings. Return `dp[m][n]`.',
-          },
+          { line: 4, type: 'logic', description: 'Base-case row/column must be `0`, not `1` (LCS with an empty prefix is always 0).' },
+          { line: 7, type: 'runtime', description: 'Swapped indices `a[j - 1] == b[i - 1]` compare the wrong characters and read out of bounds when `m != n`. Use `a[i - 1] == b[j - 1]`.' },
+          { line: 14, type: 'logic', description: 'Returning `dp[m - 1][n - 1]` ignores the last character of both strings. Return `dp[m][n]`.' },
         ],
       },
       java: {
-        readOnlyBoilerplate: `public class Main {
+        readOnlyBoilerplate: `import java.util.*;
+
+public class Main {
     public static void main(String[] args) {
-        System.out.println(Solution.lcsLength("abcde", "ace"));
+        Scanner sc = new Scanner(System.in);
+        String a = sc.hasNextLine() ? sc.nextLine() : "";
+        String b = sc.hasNextLine() ? sc.nextLine() : "";
+        System.out.println(Solution.lcsLength(a, b));
     }
 }`,
         buggyCode: `public class Solution {
@@ -502,21 +465,9 @@ int main() {
     }
 }`,
         bugs: [
-          {
-            line: 5,
-            type: 'logic',
-            description: 'Row `0` and column `0` represent empty prefixes, so they must be `0`, not `1`.',
-          },
-          {
-            line: 9,
-            type: 'runtime',
-            description: 'Swapped indices `a.charAt(j - 1)` and `b.charAt(i - 1)` throw `StringIndexOutOfBoundsException` when `m != n`.',
-          },
-          {
-            line: 16,
-            type: 'logic',
-            description: 'Returns `dp[m - 1][n - 1]` instead of `dp[m][n]`.',
-          },
+          { line: 5, type: 'logic', description: 'Row `0` and column `0` represent empty prefixes, so they must be `0`, not `1`.' },
+          { line: 9, type: 'runtime', description: 'Swapped indices `a.charAt(j - 1)` and `b.charAt(i - 1)` throw `StringIndexOutOfBoundsException` when `m != n`.' },
+          { line: 16, type: 'logic', description: 'Returns `dp[m - 1][n - 1]` instead of `dp[m][n]`.' },
         ],
       },
     },
@@ -531,9 +482,17 @@ int main() {
     difficulty: 'Medium',
     problemStatement:
       'Given the `root` of a binary tree with unique node values and two target values `p` and `q`, return the **Lowest Common Ancestor (LCA)** node pointer/reference (or `null`/`nullptr` if tree is empty). Assume both targets exist in the tree when non-empty.',
-    sampleInput: 'root = [3,5,1,6,2,0,8], p = 5, q = 1 (and p = 5, q = 2)',
-    sampleOutput: '3 (and 5)',
+    sampleInput: '7\n3 5 1 6 2 0 8\n5 1',
+    sampleOutput: '3',
+    testCases: [
+      { input: '7\n3 5 1 6 2 0 8\n5 1', expectedOutput: '3' },
+      { input: '7\n3 5 1 6 2 0 8\n5 2', expectedOutput: '5' },
+      { input: '7\n3 5 1 6 2 0 8\n6 2', expectedOutput: '5', isHidden: true },
+      { input: '3\n10 20 30\n20 30', expectedOutput: '10', isHidden: true },
+    ],
     readOnlyBoilerplate: `#include <iostream>
+#include <queue>
+#include <vector>
 using namespace std;
 
 struct TreeNode {
@@ -545,13 +504,29 @@ struct TreeNode {
 
 TreeNode* findLCA(TreeNode* root, int p, int q);
 
+static TreeNode* buildTree(const vector<int>& vals) {
+    if (vals.empty() || vals[0] == -1) return nullptr;
+    TreeNode* root = new TreeNode(vals[0]);
+    queue<TreeNode*> q;
+    q.push(root);
+    size_t i = 1;
+    while (!q.empty() && i < vals.size()) {
+        TreeNode* cur = q.front(); q.pop();
+        if (i < vals.size() && vals[i] != -1) { cur->left = new TreeNode(vals[i]); q.push(cur->left); }
+        i++;
+        if (i < vals.size() && vals[i] != -1) { cur->right = new TreeNode(vals[i]); q.push(cur->right); }
+        i++;
+    }
+    return root;
+}
+
 int main() {
-    TreeNode* root = new TreeNode(3);
-    root->left = new TreeNode(5);
-    root->right = new TreeNode(1);
-    root->left->left = new TreeNode(6);
-    root->left->right = new TreeNode(2);
-    TreeNode* ans = findLCA(root, 5, 1);
+    int n = 0, p = 0, q = 0;
+    if (!(cin >> n)) return 0;
+    vector<int> vals(n);
+    for (int i = 0; i < n; i++) cin >> vals[i];
+    cin >> p >> q;
+    TreeNode* ans = findLCA(buildTree(vals), p, q);
     cout << (ans ? ans->val : -1) << endl;
     return 0;
 }`,
@@ -578,16 +553,8 @@ int main() {
     return left != nullptr ? left : right;
 }`,
     bugs: [
-      {
-        line: 2,
-        type: 'runtime',
-        description: 'Missing `root == nullptr` base case causes a null-pointer crash when recursing past leaf nodes.',
-      },
-      {
-        line: 7,
-        type: 'logic',
-        description: 'When both `left` and `right` subtrees return non-null matches, `root` itself is the LCA — returning `left` loses the split ancestor.',
-      },
+      { line: 2, type: 'runtime', description: 'Missing `root == nullptr` base case causes a null-pointer crash when recursing past leaf nodes.' },
+      { line: 7, type: 'logic', description: 'When both `left` and `right` subtrees return non-null matches, `root` itself is the LCA — returning `left` loses the split ancestor.' },
     ],
     variants: {
       c: {
@@ -608,12 +575,32 @@ static TreeNode* newNode(int v) {
     return n;
 }
 
+static TreeNode* buildTree(const int vals[], int n) {
+    if (n <= 0 || vals[0] == -1) return NULL;
+    TreeNode** q = (TreeNode**)malloc((size_t)n * sizeof(TreeNode*));
+    int head = 0, tail = 0, i = 1;
+    TreeNode* root = newNode(vals[0]);
+    q[tail++] = root;
+    while (head < tail && i < n) {
+        TreeNode* cur = q[head++];
+        if (i < n && vals[i] != -1) { cur->left = newNode(vals[i]); q[tail++] = cur->left; }
+        i++;
+        if (i < n && vals[i] != -1) { cur->right = newNode(vals[i]); q[tail++] = cur->right; }
+        i++;
+    }
+    free(q);
+    return root;
+}
+
 int main(void) {
-    TreeNode* root = newNode(3);
-    root->left = newNode(5);
-    root->right = newNode(1);
-    TreeNode* ans = findLCA(root, 5, 1);
+    int n = 0, p = 0, q = 0;
+    if (scanf("%d", &n) != 1) return 0;
+    int *vals = (int*)malloc((size_t)(n > 0 ? n : 1) * sizeof(int));
+    for (int i = 0; i < n; i++) scanf("%d", &vals[i]);
+    scanf("%d %d", &p, &q);
+    TreeNode* ans = findLCA(buildTree(vals, n), p, q);
     printf("%d\\n", ans ? ans->val : -1);
+    free(vals);
     return 0;
 }`,
         buggyCode: `TreeNode* findLCA(TreeNode* root, int p, int q) {
@@ -639,20 +626,14 @@ int main(void) {
     return left != NULL ? left : right;
 }`,
         bugs: [
-          {
-            line: 2,
-            type: 'runtime',
-            description: 'Missing `root == NULL` check causes a segmentation fault on leaf children.',
-          },
-          {
-            line: 7,
-            type: 'logic',
-            description: 'When both `left` and `right` are non-NULL, the current `root` is the LCA.',
-          },
+          { line: 2, type: 'runtime', description: 'Missing `root == NULL` check causes a segmentation fault on leaf children.' },
+          { line: 7, type: 'logic', description: 'When both `left` and `right` are non-NULL, the current `root` is the LCA.' },
         ],
       },
       cpp: {
         readOnlyBoilerplate: `#include <iostream>
+#include <queue>
+#include <vector>
 using namespace std;
 
 struct TreeNode {
@@ -664,13 +645,29 @@ struct TreeNode {
 
 TreeNode* findLCA(TreeNode* root, int p, int q);
 
+static TreeNode* buildTree(const vector<int>& vals) {
+    if (vals.empty() || vals[0] == -1) return nullptr;
+    TreeNode* root = new TreeNode(vals[0]);
+    queue<TreeNode*> q;
+    q.push(root);
+    size_t i = 1;
+    while (!q.empty() && i < vals.size()) {
+        TreeNode* cur = q.front(); q.pop();
+        if (i < vals.size() && vals[i] != -1) { cur->left = new TreeNode(vals[i]); q.push(cur->left); }
+        i++;
+        if (i < vals.size() && vals[i] != -1) { cur->right = new TreeNode(vals[i]); q.push(cur->right); }
+        i++;
+    }
+    return root;
+}
+
 int main() {
-    TreeNode* root = new TreeNode(3);
-    root->left = new TreeNode(5);
-    root->right = new TreeNode(1);
-    root->left->left = new TreeNode(6);
-    root->left->right = new TreeNode(2);
-    TreeNode* ans = findLCA(root, 5, 1);
+    int n = 0, p = 0, q = 0;
+    if (!(cin >> n)) return 0;
+    vector<int> vals(n);
+    for (int i = 0; i < n; i++) cin >> vals[i];
+    cin >> p >> q;
+    TreeNode* ans = findLCA(buildTree(vals), p, q);
     cout << (ans ? ans->val : -1) << endl;
     return 0;
 }`,
@@ -697,33 +694,45 @@ int main() {
     return left != nullptr ? left : right;
 }`,
         bugs: [
-          {
-            line: 2,
-            type: 'runtime',
-            description: 'Missing `root == nullptr` base case causes a null-pointer crash when recursing past leaf nodes.',
-          },
-          {
-            line: 7,
-            type: 'logic',
-            description: 'When both `left` and `right` subtrees return non-null matches, `root` itself is the LCA — returning `left` loses the split ancestor.',
-          },
+          { line: 2, type: 'runtime', description: 'Missing `root == nullptr` base case causes a null-pointer crash when recursing past leaf nodes.' },
+          { line: 7, type: 'logic', description: 'When both `left` and `right` subtrees return non-null matches, `root` itself is the LCA — returning `left` loses the split ancestor.' },
         ],
       },
       java: {
-        readOnlyBoilerplate: `class TreeNode {
+        readOnlyBoilerplate: `import java.util.*;
+
+class TreeNode {
     int val;
     TreeNode left, right;
     TreeNode(int x) { val = x; }
 }
 
 public class Main {
+    private static TreeNode buildTree(int[] vals) {
+        if (vals.length == 0 || vals[0] == -1) return null;
+        TreeNode root = new TreeNode(vals[0]);
+        Queue<TreeNode> q = new ArrayDeque<>();
+        q.offer(root);
+        int i = 1;
+        while (!q.isEmpty() && i < vals.length) {
+            TreeNode cur = q.poll();
+            if (i < vals.length && vals[i] != -1) { cur.left = new TreeNode(vals[i]); q.offer(cur.left); }
+            i++;
+            if (i < vals.length && vals[i] != -1) { cur.right = new TreeNode(vals[i]); q.offer(cur.right); }
+            i++;
+        }
+        return root;
+    }
+
     public static void main(String[] args) {
-        TreeNode root = new TreeNode(3);
-        root.left = new TreeNode(5);
-        root.right = new TreeNode(1);
-        root.left.left = new TreeNode(6);
-        root.left.right = new TreeNode(2);
-        TreeNode ans = Solution.findLCA(root, 5, 1);
+        Scanner sc = new Scanner(System.in);
+        if (!sc.hasNextInt()) return;
+        int n = sc.nextInt();
+        int[] vals = new int[n];
+        for (int i = 0; i < n; i++) vals[i] = sc.nextInt();
+        int p = sc.nextInt();
+        int q = sc.nextInt();
+        TreeNode ans = Solution.findLCA(buildTree(vals), p, q);
         System.out.println(ans != null ? ans.val : -1);
     }
 }`,
@@ -754,16 +763,8 @@ public class Main {
     }
 }`,
         bugs: [
-          {
-            line: 3,
-            type: 'runtime',
-            description: 'Missing `root == null` base case throws `NullPointerException` on empty branches.',
-          },
-          {
-            line: 8,
-            type: 'logic',
-            description: 'Must return `root` when both `left != null && right != null` (targets live on opposite sides).',
-          },
+          { line: 3, type: 'runtime', description: 'Missing `root == null` base case throws `NullPointerException` on empty branches.' },
+          { line: 8, type: 'logic', description: 'Must return `root` when both `left != null && right != null` (targets live on opposite sides).' },
         ],
       },
     },
@@ -778,8 +779,14 @@ public class Main {
     difficulty: 'Medium',
     problemStatement:
       'Given an undirected graph with `V` vertices (`0..V-1`) and adjacency list `adj`, return `true` if the graph contains **any cycle** (including disconnected components), and `false` otherwise.',
-    sampleInput: 'V = 4, edges = [[0,1], [1,2], [2,3]] (acyclic)',
+    sampleInput: '4 3\n0 1\n1 2\n2 3',
     sampleOutput: 'false',
+    testCases: [
+      { input: '4 3\n0 1\n1 2\n2 3', expectedOutput: 'false' },
+      { input: '3 3\n0 1\n1 2\n2 0', expectedOutput: 'true' },
+      { input: '5 4\n0 1\n2 3\n3 4\n4 2', expectedOutput: 'true', isHidden: true },
+      { input: '4 0', expectedOutput: 'false', isHidden: true },
+    ],
     readOnlyBoilerplate: `#include <iostream>
 #include <vector>
 using namespace std;
@@ -787,8 +794,15 @@ using namespace std;
 bool hasCycle(int V, const vector<vector<int>>& adj);
 
 int main() {
-    vector<vector<int>> adj = {{1}, {0, 2}, {1, 3}, {2}};
-    cout << (hasCycle(4, adj) ? "true" : "false") << endl;
+    int V = 0, E = 0;
+    if (!(cin >> V >> E)) return 0;
+    vector<vector<int>> adj(V);
+    for (int i = 0; i < E; i++) {
+        int u, v; cin >> u >> v;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+    cout << (hasCycle(V, adj) ? "true" : "false") << endl;
     return 0;
 }`,
     buggyCode: `bool dfsCycle(int u, int parent, const vector<vector<int>>& adj, vector<bool>& visited) {
@@ -830,16 +844,8 @@ bool hasCycle(int V, const vector<vector<int>>& adj) {
     return false;
 }`,
     bugs: [
-      {
-        line: 4,
-        type: 'logic',
-        description: '`visited[u] = true` is set inside the loop instead of immediately on entering `dfsCycle`, leaving isolated/leaf nodes unmarked.',
-      },
-      {
-        line: 6,
-        type: 'logic',
-        description: 'Every undirected edge points back to `parent`. Without `else if (v != parent)`, any tree edge is falsely reported as a cycle.',
-      },
+      { line: 4, type: 'logic', description: '`visited[u] = true` is set inside the loop instead of immediately on entering `dfsCycle`, leaving isolated/leaf nodes unmarked.' },
+      { line: 6, type: 'logic', description: 'Every undirected edge points back to `parent`. Without `else if (v != parent)`, any tree edge is falsely reported as a cycle.' },
     ],
     variants: {
       c: {
@@ -850,13 +856,16 @@ bool hasCycle(int V, const vector<vector<int>>& adj) {
 bool hasCycle(int V, const int *adjMat);
 
 int main(void) {
-    int mat[4][4] = {
-        {0, 1, 0, 0},
-        {1, 0, 1, 0},
-        {0, 1, 0, 1},
-        {0, 0, 1, 0}
-    };
-    printf("%s\\n", hasCycle(4, &mat[0][0]) ? "true" : "false");
+    int V = 0, E = 0;
+    if (scanf("%d %d", &V, &E) != 2) return 0;
+    int *mat = (int *)calloc((size_t)(V * V > 0 ? V * V : 1), sizeof(int));
+    for (int i = 0; i < E; i++) {
+        int u, v; scanf("%d %d", &u, &v);
+        mat[u * V + v] = 1;
+        mat[v * V + u] = 1;
+    }
+    printf("%s\\n", hasCycle(V, mat) ? "true" : "false");
+    free(mat);
     return 0;
 }`,
         buggyCode: `static bool dfsCycle(int u, int parent, int V, const int *adjMat, bool *visited) {
@@ -913,16 +922,8 @@ bool hasCycle(int V, const int *adjMat) {
     return found;
 }`,
         bugs: [
-          {
-            line: 5,
-            type: 'logic',
-            description: '`visited[u]` must be marked on entry to `dfsCycle`, not inside the neighbor branch.',
-          },
-          {
-            line: 7,
-            type: 'logic',
-            description: 'Must ignore the edge back to `parent` (`else if (v != parent)`), otherwise any edge triggers a false cycle.',
-          },
+          { line: 5, type: 'logic', description: '`visited[u]` must be marked on entry to `dfsCycle`, not inside the neighbor branch.' },
+          { line: 7, type: 'logic', description: 'Must ignore the edge back to `parent` (`else if (v != parent)`), otherwise any edge triggers a false cycle.' },
         ],
       },
       cpp: {
@@ -933,8 +934,15 @@ using namespace std;
 bool hasCycle(int V, const vector<vector<int>>& adj);
 
 int main() {
-    vector<vector<int>> adj = {{1}, {0, 2}, {1, 3}, {2}};
-    cout << (hasCycle(4, adj) ? "true" : "false") << endl;
+    int V = 0, E = 0;
+    if (!(cin >> V >> E)) return 0;
+    vector<vector<int>> adj(V);
+    for (int i = 0; i < E; i++) {
+        int u, v; cin >> u >> v;
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+    cout << (hasCycle(V, adj) ? "true" : "false") << endl;
     return 0;
 }`,
         buggyCode: `bool dfsCycle(int u, int parent, const vector<vector<int>>& adj, vector<bool>& visited) {
@@ -976,16 +984,8 @@ bool hasCycle(int V, const vector<vector<int>>& adj) {
     return false;
 }`,
         bugs: [
-          {
-            line: 4,
-            type: 'logic',
-            description: '`visited[u] = true` is set inside the loop instead of immediately on entering `dfsCycle`, leaving isolated/leaf nodes unmarked.',
-          },
-          {
-            line: 6,
-            type: 'logic',
-            description: 'Every undirected edge points back to `parent`. Without `else if (v != parent)`, any tree edge is falsely reported as a cycle.',
-          },
+          { line: 4, type: 'logic', description: '`visited[u] = true` is set inside the loop instead of immediately on entering `dfsCycle`, leaving isolated/leaf nodes unmarked.' },
+          { line: 6, type: 'logic', description: 'Every undirected edge points back to `parent`. Without `else if (v != parent)`, any tree edge is falsely reported as a cycle.' },
         ],
       },
       java: {
@@ -993,13 +993,18 @@ bool hasCycle(int V, const vector<vector<int>>& adj) {
 
 public class Main {
     public static void main(String[] args) {
-        List<List<Integer>> adj = Arrays.asList(
-            Arrays.asList(1),
-            Arrays.asList(0, 2),
-            Arrays.asList(1, 3),
-            Arrays.asList(2)
-        );
-        System.out.println(Solution.hasCycle(4, adj));
+        Scanner sc = new Scanner(System.in);
+        if (!sc.hasNextInt()) return;
+        int V = sc.nextInt();
+        int E = sc.nextInt();
+        List<List<Integer>> adj = new ArrayList<>();
+        for (int i = 0; i < V; i++) adj.add(new ArrayList<>());
+        for (int i = 0; i < E; i++) {
+            int u = sc.nextInt(), v = sc.nextInt();
+            adj.get(u).add(v);
+            adj.get(v).add(u);
+        }
+        System.out.println(Solution.hasCycle(V, adj));
     }
 }`,
         buggyCode: `import java.util.*;
@@ -1049,16 +1054,8 @@ public class Solution {
     }
 }`,
         bugs: [
-          {
-            line: 7,
-            type: 'logic',
-            description: 'Mark `visited[u] = true` right when entering `dfsCycle`, not inside the neighbor loop.',
-          },
-          {
-            line: 9,
-            type: 'logic',
-            description: 'Skip the undirected back-edge to `parent` using `else if (v != parent)`.',
-          },
+          { line: 7, type: 'logic', description: 'Mark `visited[u] = true` right when entering `dfsCycle`, not inside the neighbor loop.' },
+          { line: 9, type: 'logic', description: 'Skip the undirected back-edge to `parent` using `else if (v != parent)`.' },
         ],
       },
     },
@@ -1073,8 +1070,14 @@ public class Solution {
     difficulty: 'Hard',
     problemStatement:
       'Given positive integers `nums` (values up to `10^9`) and a positive `long long`/`long` `target`, return the **minimum length** of a contiguous subarray whose sum is `>= target`. If no such subarray exists, return `0`.',
-    sampleInput: 'target = 7, nums = [2, 3, 1, 2, 4, 3]',
+    sampleInput: '7 6\n2 3 1 2 4 3',
     sampleOutput: '2',
+    testCases: [
+      { input: '7 6\n2 3 1 2 4 3', expectedOutput: '2' },
+      { input: '4 3\n1 4 4', expectedOutput: '1' },
+      { input: '100 4\n1 2 3 4', expectedOutput: '0', isHidden: true },
+      { input: '3000000000 3\n1000000000 1000000000 1000000000', expectedOutput: '3', isHidden: true },
+    ],
     readOnlyBoilerplate: `#include <algorithm>
 #include <iostream>
 #include <vector>
@@ -1083,8 +1086,11 @@ using namespace std;
 int minSubArrayLen(long long target, const vector<int>& nums);
 
 int main() {
-    vector<int> nums = {2, 3, 1, 2, 4, 3};
-    cout << minSubArrayLen(7, nums) << endl;
+    long long target = 0; int n = 0;
+    if (!(cin >> target >> n)) return 0;
+    vector<int> nums(n);
+    for (int i = 0; i < n; i++) cin >> nums[i];
+    cout << minSubArrayLen(target, nums) << endl;
     return 0;
 }`,
     buggyCode: `int minSubArrayLen(long long target, const vector<int>& nums) {
@@ -1116,31 +1122,24 @@ int main() {
     return minLen == n + 1 ? 0 : minLen;
 }`,
     bugs: [
-      {
-        line: 4,
-        type: 'runtime',
-        description: '`int sum` overflows 32-bit signed integers when subarray elements are up to `10^9`. Use `long long sum = 0`.',
-      },
-      {
-        line: 5,
-        type: 'logic',
-        description: 'Initializing `minLen = 0` causes `min(0, length)` to always stay `0`. Initialize to `n + 1` and return `0` if unchanged.',
-      },
-      {
-        line: 8,
-        type: 'logic',
-        description: '`if` shrinks the window only once per step instead of greedily shrinking with `while` until `sum < target`.',
-      },
+      { line: 4, type: 'runtime', description: '`int sum` overflows 32-bit signed integers when subarray elements are up to `10^9`. Use `long long sum = 0`.' },
+      { line: 5, type: 'logic', description: 'Initializing `minLen = 0` causes `min(0, length)` to always stay `0`. Initialize to `n + 1` and return `0` if unchanged.' },
+      { line: 8, type: 'logic', description: '`if` shrinks the window only once per step instead of greedily shrinking with `while` until `sum < target`.' },
     ],
     variants: {
       c: {
         readOnlyBoilerplate: `#include <stdio.h>
+#include <stdlib.h>
 
 int minSubArrayLen(long long target, const int nums[], int n);
 
 int main(void) {
-    int nums[] = {2, 3, 1, 2, 4, 3};
-    printf("%d\\n", minSubArrayLen(7, nums, 6));
+    long long target = 0; int n = 0;
+    if (scanf("%lld %d", &target, &n) != 2) return 0;
+    int *nums = n > 0 ? (int *)malloc((size_t)n * sizeof(int)) : NULL;
+    for (int i = 0; i < n; i++) scanf("%d", &nums[i]);
+    printf("%d\\n", minSubArrayLen(target, nums, n));
+    free(nums);
     return 0;
 }`,
         buggyCode: `int minSubArrayLen(long long target, const int nums[], int n) {
@@ -1173,21 +1172,9 @@ int main(void) {
     return minLen == n + 1 ? 0 : minLen;
 }`,
         bugs: [
-          {
-            line: 3,
-            type: 'runtime',
-            description: '32-bit `int sum` overflows for large positive inputs. Change to `long long sum = 0`.',
-          },
-          {
-            line: 4,
-            type: 'logic',
-            description: '`minLen = 0` prevents any positive length from beating it. Start at `n + 1` and return `0` if unchanged.',
-          },
-          {
-            line: 7,
-            type: 'logic',
-            description: 'Use `while` instead of `if` to shrink the left boundary completely when multiple valid windows end at `right`.',
-          },
+          { line: 3, type: 'runtime', description: '32-bit `int sum` overflows for large positive inputs. Change to `long long sum = 0`.' },
+          { line: 4, type: 'logic', description: '`minLen = 0` prevents any positive length from beating it. Start at `n + 1` and return `0` if unchanged.' },
+          { line: 7, type: 'logic', description: 'Use `while` instead of `if` to shrink the left boundary completely when multiple valid windows end at `right`.' },
         ],
       },
       cpp: {
@@ -1199,8 +1186,11 @@ using namespace std;
 int minSubArrayLen(long long target, const vector<int>& nums);
 
 int main() {
-    vector<int> nums = {2, 3, 1, 2, 4, 3};
-    cout << minSubArrayLen(7, nums) << endl;
+    long long target = 0; int n = 0;
+    if (!(cin >> target >> n)) return 0;
+    vector<int> nums(n);
+    for (int i = 0; i < n; i++) cin >> nums[i];
+    cout << minSubArrayLen(target, nums) << endl;
     return 0;
 }`,
         buggyCode: `int minSubArrayLen(long long target, const vector<int>& nums) {
@@ -1232,28 +1222,23 @@ int main() {
     return minLen == n + 1 ? 0 : minLen;
 }`,
         bugs: [
-          {
-            line: 4,
-            type: 'runtime',
-            description: '`int sum` overflows 32-bit signed integers when subarray elements are up to `10^9`. Use `long long sum = 0`.',
-          },
-          {
-            line: 5,
-            type: 'logic',
-            description: 'Initializing `minLen = 0` causes `min(0, length)` to always stay `0`. Initialize to `n + 1` and return `0` if unchanged.',
-          },
-          {
-            line: 8,
-            type: 'logic',
-            description: '`if` shrinks the window only once per step instead of greedily shrinking with `while` until `sum < target`.',
-          },
+          { line: 4, type: 'runtime', description: '`int sum` overflows 32-bit signed integers when subarray elements are up to `10^9`. Use `long long sum = 0`.' },
+          { line: 5, type: 'logic', description: 'Initializing `minLen = 0` causes `min(0, length)` to always stay `0`. Initialize to `n + 1` and return `0` if unchanged.' },
+          { line: 8, type: 'logic', description: '`if` shrinks the window only once per step instead of greedily shrinking with `while` until `sum < target`.' },
         ],
       },
       java: {
-        readOnlyBoilerplate: `public class Main {
+        readOnlyBoilerplate: `import java.util.*;
+
+public class Main {
     public static void main(String[] args) {
-        int[] nums = {2, 3, 1, 2, 4, 3};
-        System.out.println(Solution.minSubArrayLen(7L, nums));
+        Scanner sc = new Scanner(System.in);
+        if (!sc.hasNextLong()) return;
+        long target = sc.nextLong();
+        int n = sc.nextInt();
+        int[] nums = new int[n];
+        for (int i = 0; i < n; i++) nums[i] = sc.nextInt();
+        System.out.println(Solution.minSubArrayLen(target, nums));
     }
 }`,
         buggyCode: `public class Solution {
@@ -1289,21 +1274,9 @@ int main() {
     }
 }`,
         bugs: [
-          {
-            line: 5,
-            type: 'runtime',
-            description: '`int sum` overflows 32 bits for large positive arrays. Use `long sum = 0L`.',
-          },
-          {
-            line: 6,
-            type: 'logic',
-            description: '`minLen = 0` keeps `Math.min(minLen, len)` stuck at `0`. Initialize to `n + 1` and convert back to `0` if unchanged.',
-          },
-          {
-            line: 9,
-            type: 'logic',
-            description: '`if` shrinks only once per step instead of using `while` to tighten the window as far as possible.',
-          },
+          { line: 5, type: 'runtime', description: '`int sum` overflows 32 bits for large positive arrays. Use `long sum = 0L`.' },
+          { line: 6, type: 'logic', description: '`minLen = 0` keeps `Math.min(minLen, len)` stuck at `0`. Initialize to `n + 1` and convert back to `0` if unchanged.' },
+          { line: 9, type: 'logic', description: '`if` shrinks only once per step instead of using `while` to tighten the window as far as possible.' },
         ],
       },
     },
@@ -1317,9 +1290,14 @@ int main() {
     language: 'cpp',
     difficulty: 'Hard',
     problemStatement:
-      'Given a weighted directed graph with `V` vertices (`0..V-1`), non-negative edge weights, adjacency list `adj[u]` of `(v, weight)` pairs, and a source vertex `src`, return the shortest distance from `src` to every vertex (`-1` or `INF` if unreachable).',
-    sampleInput: 'V = 4, src = 0, edges = [[0,1,4],[0,2,1],[2,1,2],[1,3,1],[2,3,5]]',
-    sampleOutput: '[0, 3, 1, 4]',
+      'Given a weighted directed graph with `V` vertices (`0..V-1`), non-negative edge weights, adjacency list `adj[u]` of `(v, weight)` pairs, and a source vertex `src`, return the shortest distance from `src` to every vertex (driver prints `-1` for unreachable nodes).',
+    sampleInput: '4 5 0\n0 1 4\n0 2 1\n2 1 2\n1 3 1\n2 3 5',
+    sampleOutput: '0 3 1 4',
+    testCases: [
+      { input: '4 5 0\n0 1 4\n0 2 1\n2 1 2\n1 3 1\n2 3 5', expectedOutput: '0 3 1 4' },
+      { input: '3 3 0\n0 1 10\n0 2 2\n2 1 3', expectedOutput: '0 5 2' },
+      { input: '3 1 0\n0 1 7', expectedOutput: '0 7 -1', isHidden: true },
+    ],
     readOnlyBoilerplate: `#include <iostream>
 #include <limits>
 #include <queue>
@@ -1330,14 +1308,18 @@ using namespace std;
 vector<long long> dijkstra(int V, int src, const vector<vector<pair<int, int>>>& adj);
 
 int main() {
-    vector<vector<pair<int, int>>> adj = {
-        {{1, 4}, {2, 1}},
-        {{3, 1}},
-        {{1, 2}, {3, 5}},
-        {}
-    };
-    auto dist = dijkstra(4, 0, adj);
-    for (long long d : dist) cout << d << " ";
+    int V = 0, E = 0, src = 0;
+    if (!(cin >> V >> E >> src)) return 0;
+    vector<vector<pair<int, int>>> adj(V);
+    for (int i = 0; i < E; i++) {
+        int u, v, w; cin >> u >> v >> w;
+        adj[u].push_back({v, w});
+    }
+    auto dist = dijkstra(V, src, adj);
+    for (int i = 0; i < V; i++) {
+        if (i) cout << " ";
+        cout << (dist[i] >= (long long)1e17 ? -1 : dist[i]);
+    }
     cout << endl;
     return 0;
 }`,
@@ -1380,21 +1362,9 @@ int main() {
     return dist;
 }`,
     bugs: [
-      {
-        line: 4,
-        type: 'logic',
-        description: '`priority_queue` in C++ defaults to a **max-heap**. Dijkstra requires a **min-heap** using `greater<pair<long long, int>>`.',
-      },
-      {
-        line: 10,
-        type: 'logic',
-        description: 'Missing stale-entry check `if (d > dist[u]) continue;` causes redundant relaxations of outdated distances.',
-      },
-      {
-        line: 11,
-        type: 'logic',
-        description: 'Relaxation condition uses `>` instead of `<`, preventing shorter paths from ever updating `dist[v]`.',
-      },
+      { line: 4, type: 'logic', description: '`priority_queue` in C++ defaults to a **max-heap**. Dijkstra requires a **min-heap** using `greater<pair<long long, int>>`.' },
+      { line: 10, type: 'logic', description: 'Missing stale-entry check `if (d > dist[u]) continue;` causes redundant relaxations of outdated distances.' },
+      { line: 11, type: 'logic', description: 'Relaxation condition uses `>` instead of `<`, preventing shorter paths from ever updating `dist[v]`.' },
     ],
     variants: {
       c: {
@@ -1404,16 +1374,22 @@ int main() {
 void dijkstra(int V, int src, const int *adjMat, long long dist[]);
 
 int main(void) {
-    int mat[4][4] = {
-        {0, 4, 1, 0},
-        {0, 0, 0, 1},
-        {0, 2, 0, 5},
-        {0, 0, 0, 0}
-    };
-    long long dist[4];
-    dijkstra(4, 0, &mat[0][0], dist);
-    for (int i = 0; i < 4; i++) printf("%lld ", dist[i]);
+    int V = 0, E = 0, src = 0;
+    if (scanf("%d %d %d", &V, &E, &src) != 3) return 0;
+    int *mat = (int *)calloc((size_t)(V * V > 0 ? V * V : 1), sizeof(int));
+    for (int i = 0; i < E; i++) {
+        int u, v, w; scanf("%d %d %d", &u, &v, &w);
+        if (mat[u * V + v] == 0 || w < mat[u * V + v]) mat[u * V + v] = w;
+    }
+    long long *dist = (long long *)malloc((size_t)V * sizeof(long long));
+    dijkstra(V, src, mat, dist);
+    for (int i = 0; i < V; i++) {
+        if (i) printf(" ");
+        printf("%lld", dist[i] >= (long long)1e17 ? -1LL : dist[i]);
+    }
     printf("\\n");
+    free(dist);
+    free(mat);
     return 0;
 }`,
         buggyCode: `void dijkstra(int V, int src, const int *adjMat, long long dist[]) {
@@ -1460,16 +1436,8 @@ int main(void) {
     free(used);
 }`,
         bugs: [
-          {
-            line: 9,
-            type: 'logic',
-            description: 'Selects the unvisited vertex with the **maximum** distance (`>`) instead of the **minimum** (`<`).',
-          },
-          {
-            line: 15,
-            type: 'logic',
-            description: 'Relaxation checks `dist[u] + w > dist[v]` instead of `<`, so shorter paths are never accepted.',
-          },
+          { line: 9, type: 'logic', description: 'Selects the unvisited vertex with the **maximum** distance (`>`) instead of the **minimum** (`<`).' },
+          { line: 15, type: 'logic', description: 'Relaxation checks `dist[u] + w > dist[v]` instead of `<`, so shorter paths are never accepted.' },
         ],
       },
       cpp: {
@@ -1483,14 +1451,18 @@ using namespace std;
 vector<long long> dijkstra(int V, int src, const vector<vector<pair<int, int>>>& adj);
 
 int main() {
-    vector<vector<pair<int, int>>> adj = {
-        {{1, 4}, {2, 1}},
-        {{3, 1}},
-        {{1, 2}, {3, 5}},
-        {}
-    };
-    auto dist = dijkstra(4, 0, adj);
-    for (long long d : dist) cout << d << " ";
+    int V = 0, E = 0, src = 0;
+    if (!(cin >> V >> E >> src)) return 0;
+    vector<vector<pair<int, int>>> adj(V);
+    for (int i = 0; i < E; i++) {
+        int u, v, w; cin >> u >> v >> w;
+        adj[u].push_back({v, w});
+    }
+    auto dist = dijkstra(V, src, adj);
+    for (int i = 0; i < V; i++) {
+        if (i) cout << " ";
+        cout << (dist[i] >= (long long)1e17 ? -1 : dist[i]);
+    }
     cout << endl;
     return 0;
 }`,
@@ -1533,21 +1505,9 @@ int main() {
     return dist;
 }`,
         bugs: [
-          {
-            line: 4,
-            type: 'logic',
-            description: '`priority_queue` in C++ defaults to a **max-heap**. Dijkstra requires a **min-heap** using `greater<pair<long long, int>>`.',
-          },
-          {
-            line: 10,
-            type: 'logic',
-            description: 'Missing stale-entry check `if (d > dist[u]) continue;` causes redundant relaxations of outdated distances.',
-          },
-          {
-            line: 11,
-            type: 'logic',
-            description: 'Relaxation condition uses `>` instead of `<`, preventing shorter paths from ever updating `dist[v]`.',
-          },
+          { line: 4, type: 'logic', description: '`priority_queue` in C++ defaults to a **max-heap**. Dijkstra requires a **min-heap** using `greater<pair<long long, int>>`.' },
+          { line: 10, type: 'logic', description: 'Missing stale-entry check `if (d > dist[u]) continue;` causes redundant relaxations of outdated distances.' },
+          { line: 11, type: 'logic', description: 'Relaxation condition uses `>` instead of `<`, preventing shorter paths from ever updating `dist[v]`.' },
         ],
       },
       java: {
@@ -1555,14 +1515,22 @@ int main() {
 
 public class Main {
     public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        if (!sc.hasNextInt()) return;
+        int V = sc.nextInt(), E = sc.nextInt(), src = sc.nextInt();
         List<List<int[]>> adj = new ArrayList<>();
-        for (int i = 0; i < 4; i++) adj.add(new ArrayList<>());
-        adj.get(0).add(new int[]{1, 4});
-        adj.get(0).add(new int[]{2, 1});
-        adj.get(1).add(new int[]{3, 1});
-        adj.get(2).add(new int[]{1, 2});
-        adj.get(2).add(new int[]{3, 5});
-        System.out.println(Arrays.toString(Solution.dijkstra(4, 0, adj)));
+        for (int i = 0; i < V; i++) adj.add(new ArrayList<>());
+        for (int i = 0; i < E; i++) {
+            int u = sc.nextInt(), v = sc.nextInt(), w = sc.nextInt();
+            adj.get(u).add(new int[]{v, w});
+        }
+        long[] dist = Solution.dijkstra(V, src, adj);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < V; i++) {
+            if (i > 0) sb.append(' ');
+            sb.append(dist[i] >= (long) 1e17 ? -1 : dist[i]);
+        }
+        System.out.println(sb.toString());
     }
 }`,
         buggyCode: `import java.util.*;
@@ -1617,30 +1585,16 @@ public class Solution {
     }
 }`,
         bugs: [
-          {
-            line: 8,
-            type: 'logic',
-            description: 'Comparator `(a, b) -> Long.compare(b[0], a[0])` creates a **max-heap**. Dijkstra needs a **min-heap** (`Long.compare(a[0], b[0])`).',
-          },
-          {
-            line: 15,
-            type: 'logic',
-            description: 'Missing stale-distance guard `if (d > dist[u]) continue;`.',
-          },
-          {
-            line: 17,
-            type: 'logic',
-            description: 'Relaxation uses `>` instead of `<`, so shorter candidate paths are ignored.',
-          },
+          { line: 8, type: 'logic', description: 'Comparator `(a, b) -> Long.compare(b[0], a[0])` creates a **max-heap**. Dijkstra needs a **min-heap** (`Long.compare(a[0], b[0])`).' },
+          { line: 15, type: 'logic', description: 'Missing stale-distance guard `if (d > dist[u]) continue;`.' },
+          { line: 17, type: 'logic', description: 'Relaxation uses `>` instead of `<`, so shorter candidate paths are ignored.' },
         ],
       },
     },
     hint: 'Check heap ordering (min-heap vs max-heap), whether popped entries can be outdated, and the comparison direction during edge relaxation.',
   },
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // CLASSIC FOUNDATIONS (6 Easy / Medium challenges)
-  // ═══════════════════════════════════════════════════════════════════════════
+  // Classic Foundations
   {
     id: 'dbg-cpp-1',
     title: 'Sum of Even Elements',
@@ -1648,8 +1602,14 @@ public class Solution {
     difficulty: 'Easy',
     problemStatement:
       'Given an integer vector `nums`, return the sum of all even integers in the vector. If there are no even numbers or the vector is empty, return `0`.',
-    sampleInput: 'nums = [3, 4, 7, 10, 2]',
+    sampleInput: '5\n3 4 7 10 2',
     sampleOutput: '16',
+    testCases: [
+      { input: '5\n3 4 7 10 2', expectedOutput: '16' },
+      { input: '3\n1 3 5', expectedOutput: '0' },
+      { input: '0', expectedOutput: '0', isHidden: true },
+      { input: '4\n-4 2 -3 6', expectedOutput: '4', isHidden: true },
+    ],
     readOnlyBoilerplate: `#include <iostream>
 #include <vector>
 using namespace std;
@@ -1657,7 +1617,11 @@ using namespace std;
 int sumEvenElements(const vector<int>& nums);
 
 int main() {
-    cout << sumEvenElements({3, 4, 7, 10, 2}) << endl;
+    int n = 0;
+    if (!(cin >> n)) return 0;
+    vector<int> nums(n);
+    for (int i = 0; i < n; i++) cin >> nums[i];
+    cout << sumEvenElements(nums) << endl;
     return 0;
 }`,
     buggyCode: `int sumEvenElements(const vector<int>& nums) {
@@ -1681,16 +1645,8 @@ int main() {
     return sum;
 }`,
     bugs: [
-      {
-        line: 2,
-        type: 'runtime',
-        description: '`sum` is uninitialized, causing undefined behavior. Initialize it to `0`.',
-      },
-      {
-        line: 4,
-        type: 'runtime',
-        description: 'Off-by-one loop condition `i <= n` reads `nums[n]` out of bounds. Change it to `i < n`.',
-      },
+      { line: 2, type: 'runtime', description: '`sum` is uninitialized, causing undefined behavior. Initialize it to `0`.' },
+      { line: 4, type: 'runtime', description: 'Off-by-one loop condition `i <= n` reads `nums[n]` out of bounds. Change it to `i < n`.' },
     ],
     hint: 'Check what `sum` holds before the loop starts and what happens on the very last iteration.',
   },
@@ -1701,8 +1657,14 @@ int main() {
     difficulty: 'Medium',
     problemStatement:
       'Given a sorted integer vector `nums` (which may contain duplicates) and an integer `target`, return the index of the first (leftmost) occurrence of `target`, or `-1` if it is not present.',
-    sampleInput: 'nums = [1, 2, 2, 2, 5, 9], target = 2',
+    sampleInput: '6 2\n1 2 2 2 5 9',
     sampleOutput: '1',
+    testCases: [
+      { input: '6 2\n1 2 2 2 5 9', expectedOutput: '1' },
+      { input: '1 2\n2', expectedOutput: '0' },
+      { input: '5 4\n1 2 3 5 6', expectedOutput: '-1', isHidden: true },
+      { input: '4 1\n1 1 1 1', expectedOutput: '0', isHidden: true },
+    ],
     readOnlyBoilerplate: `#include <iostream>
 #include <vector>
 using namespace std;
@@ -1710,7 +1672,11 @@ using namespace std;
 int firstOccurrence(const vector<int>& nums, int target);
 
 int main() {
-    cout << firstOccurrence({1, 2, 2, 2, 5, 9}, 2) << endl;
+    int n = 0, target = 0;
+    if (!(cin >> n >> target)) return 0;
+    vector<int> nums(n);
+    for (int i = 0; i < n; i++) cin >> nums[i];
+    cout << firstOccurrence(nums, target) << endl;
     return 0;
 }`,
     buggyCode: `int firstOccurrence(const vector<int>& nums, int target) {
@@ -1747,21 +1713,9 @@ int main() {
     return ans;
 }`,
     bugs: [
-      {
-        line: 5,
-        type: 'logic',
-        description: '`low < high` skips checking when `low == high`. Use `low <= high`.',
-      },
-      {
-        line: 6,
-        type: 'runtime',
-        description: '`(low + high) / 2` can overflow 32-bit `int`. Use `low + (high - low) / 2`.',
-      },
-      {
-        line: 8,
-        type: 'logic',
-        description: 'Returning immediately may return a middle duplicate. Save `ans = mid;` and move `high = mid - 1;`.',
-      },
+      { line: 5, type: 'logic', description: '`low < high` skips checking when `low == high`. Use `low <= high`.' },
+      { line: 6, type: 'runtime', description: '`(low + high) / 2` can overflow 32-bit `int`. Use `low + (high - low) / 2`.' },
+      { line: 8, type: 'logic', description: 'Returning immediately may return a middle duplicate. Save `ans = mid;` and move `high = mid - 1;`.' },
     ],
     hint: 'Trace `[2]`, check how `mid` handles huge indices, and keep searching left after a match.',
   },
@@ -1771,13 +1725,28 @@ int main() {
     language: 'java',
     difficulty: 'Easy',
     problemStatement:
-      'Given an array of strings `words` and a non-null string `target`, return how many elements in `words` have the exact same text content as `target`. Elements in `words` may be newly constructed `String` objects or `null`.',
-    sampleInput: 'words = [new String("ai"), "ml", "ai", null], target = "ai"',
+      'Given an array of strings `words` and a non-null string `target`, return how many elements in `words` have the exact same text content as `target`. Elements in `words` may be newly constructed `String` objects or `null` (encoded as `NULL` in stdin).',
+    sampleInput: 'ai\n4\nai\nml\nai\nNULL',
     sampleOutput: '2',
-    readOnlyBoilerplate: `public class Main {
+    testCases: [
+      { input: 'ai\n4\nai\nml\nai\nNULL', expectedOutput: '2' },
+      { input: 'java\n3\nc\ncpp\npython', expectedOutput: '0' },
+      { input: 'hi\n2\nhi\nhi', expectedOutput: '2', isHidden: true },
+    ],
+    readOnlyBoilerplate: `import java.util.*;
+
+public class Main {
     public static void main(String[] args) {
-        String[] words = {new String("ai"), "ml", "ai", null};
-        System.out.println(Solution.countMatches(words, "ai"));
+        Scanner sc = new Scanner(System.in);
+        if (!sc.hasNext()) return;
+        String target = sc.next();
+        int n = sc.nextInt();
+        String[] words = new String[n];
+        for (int i = 0; i < n; i++) {
+            String tok = sc.next();
+            words[i] = "NULL".equals(tok) ? null : new String(tok);
+        }
+        System.out.println(Solution.countMatches(words, target));
     }
 }`,
     buggyCode: `public class Solution {
@@ -1803,16 +1772,8 @@ int main() {
     }
 }`,
     bugs: [
-      {
-        line: 4,
-        type: 'runtime',
-        description: 'Off-by-one `i <= words.length` throws `ArrayIndexOutOfBoundsException`. Use `i < words.length`.',
-      },
-      {
-        line: 5,
-        type: 'logic',
-        description: '`==` compares references instead of text. Use `target.equals(words[i])`.',
-      },
+      { line: 4, type: 'runtime', description: 'Off-by-one `i <= words.length` throws `ArrayIndexOutOfBoundsException`. Use `i < words.length`.' },
+      { line: 5, type: 'logic', description: '`==` compares references instead of text. Use `target.equals(words[i])`.' },
     ],
     hint: 'Check both the array upper bound and how Java compares `String` contents.',
   },

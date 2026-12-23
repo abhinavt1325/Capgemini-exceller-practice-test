@@ -106,6 +106,7 @@ export function App() {
           <DebuggingArena
             key={`debug-${resetEpoch}`}
             preferredLanguage={settings.preferredLanguage}
+            settings={settings}
             onRecordAttempt={handleRecordDebugAttempt}
           />
         ) : activeTab === 'ai-coding' ? (
