@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
+import { AICodingSandbox } from './components/AICodingSandbox';
+import { Dashboard } from './components/Dashboard';
 import { DebuggingArena } from './components/DebuggingArena';
 import { MCQPractice } from './components/MCQPractice';
 import { Navbar } from './components/Navbar';
-import { PhasePlaceholder } from './components/PhasePlaceholder';
 import { SettingsModal } from './components/SettingsModal';
 import {
   ALL_PROGRESS_KEYS,
@@ -12,6 +13,7 @@ import {
 } from './constants/storage';
 import { removeStorageKeys, useLocalStorage } from './hooks/useLocalStorage';
 import type {
+  AICodingAttemptRecord,
   AppSettings,
   DebugAttemptRecord,
   MCQAttemptRecord,
@@ -31,7 +33,7 @@ export function App() {
     isValidAppSettings,
   );
 
-  const [, setProgress] = useLocalStorage<ProgressState>(
+  const [progress, setProgress] = useLocalStorage<ProgressState>(
     STORAGE_KEYS.PROGRESS,
     DEFAULT_PROGRESS,
     isValidProgressState,
@@ -67,6 +69,21 @@ export function App() {
     [setProgress],
   );
 
+  const handleRecordAICodingAttempt = useCallback(
+    (attempt: AICodingAttemptRecord) => {
+      setProgress((prev) => {
+        if (prev.aiCodingAttempts.some((existing) => existing.id === attempt.id)) {
+          return prev;
+        }
+        return {
+          ...prev,
+          aiCodingAttempts: [attempt, ...prev.aiCodingAttempts],
+        };
+      });
+    },
+    [setProgress],
+  );
+
   const handleResetProgress = useCallback(() => {
     removeStorageKeys(ALL_PROGRESS_KEYS);
     setProgress(DEFAULT_PROGRESS);
@@ -91,9 +108,16 @@ export function App() {
             preferredLanguage={settings.preferredLanguage}
             onRecordAttempt={handleRecordDebugAttempt}
           />
+        ) : activeTab === 'ai-coding' ? (
+          <AICodingSandbox
+            key={`ai-coding-${resetEpoch}`}
+            settings={settings}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            onRecordAttempt={handleRecordAICodingAttempt}
+          />
         ) : (
-          <PhasePlaceholder
-            activeTab={activeTab}
+          <Dashboard
+            progress={progress}
             settings={settings}
             onSelectTab={setActiveTab}
             onOpenSettings={() => setIsSettingsOpen(true)}

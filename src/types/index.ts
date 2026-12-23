@@ -137,6 +137,27 @@ export interface DebugSessionState {
   challenges: Record<string, DebugChallengeSession>;
 }
 
+export interface AICodingProblemSession {
+  problemKey: string;
+  attemptId: string | null;
+  startedAt: number | null;
+  endTimestamp: number | null;
+  timedOut: boolean;
+  language: SupportedLanguage;
+  codeByLanguage: Record<SupportedLanguage, string>;
+  checkedEdgeCases: number[];
+  messages: ChatMessage[];
+  usedTokens: number;
+  evaluation: EvaluationScore | null;
+  evaluationSource: 'live' | 'mock' | null;
+  evaluationWarning: string | null;
+}
+
+export interface AICodingSessionState {
+  selectedProblemKey: string;
+  problems: Record<string, AICodingProblemSession>;
+}
+
 export interface ConnectionTestResult {
   ok: boolean;
   statusCode?: number;

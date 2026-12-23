@@ -93,7 +93,10 @@ export function CodeEditor({
 
   if (useFallback) {
     return (
-      <div className="flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+      <div
+        className="flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-950"
+        style={{ height }}
+      >
         {fallbackReason && (
           <div className="flex items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/90 px-3 py-1.5 text-[11px] text-amber-300">
             <span className="inline-flex items-center gap-1.5">
@@ -122,9 +125,8 @@ export function CodeEditor({
           autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"
-          style={{ height }}
           aria-label={`${language === 'cpp' ? 'C++' : 'Java'} code editor`}
-          className="w-full resize-none bg-slate-950 p-4 font-mono text-sm leading-relaxed text-slate-100 focus:outline-none"
+          className="min-h-0 w-full flex-1 resize-none bg-slate-950 p-4 font-mono text-sm leading-relaxed text-slate-100 focus:outline-none"
         />
       </div>
     );

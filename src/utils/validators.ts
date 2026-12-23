@@ -1,5 +1,6 @@
 import { DEFAULT_PROGRESS, DEFAULT_SETTINGS, SCHEMA_VERSION } from '../constants/storage';
 import type {
+  AICodingSessionState,
   AIProvider,
   AppSettings,
   DebugSessionState,
@@ -99,6 +100,13 @@ export function isValidDebugSession(value: unknown): value is DebugSessionState 
     return false;
   }
   return typeof value.selectedChallengeId === 'string' && isRecord(value.challenges);
+}
+
+export function isValidAICodingSession(value: unknown): value is AICodingSessionState {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return typeof value.selectedProblemKey === 'string' && isRecord(value.problems);
 }
 
 export function getActiveModeLabel(settings: AppSettings): {
